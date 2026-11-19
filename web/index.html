@@ -141,24 +141,183 @@ try { document.documentElement.dataset.theme = localStorage.getItem('theme') ===
   #dayChart { display: block; width: 100%; height: 280px; }
   .tag { font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 999px; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
 
+  /* Tính năng bổ sung (extras-client.js) */
+  .theme-btn.on { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { font: inherit; font-size: 14px; color: var(--muted); background: var(--surface); border: 0; border-left: 1px solid var(--line); padding: 6px 12px; cursor: pointer; }
+  .seg button:first-child { border-left: 0; }
+  .seg button:hover { background: var(--soft); }
+  .seg button.on { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+  .chart-tools { justify-content: space-between; margin-bottom: 12px; }
+  .metric .fc-mini { font-size: 14px; color: var(--muted); margin-top: 8px; min-height: 21px; }
+  #fcAcc { margin-top: 12px; font-size: 13px; }
+  .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .kv:last-child { border-bottom: 0; }
+  .kv b { text-align: right; }
+  a.btn { text-decoration: none; display: inline-block; }
+
   @media (max-width: 900px) { .span-7, .span-5, .span-4 { grid-column: span 12; } }
   @media (max-width: 640px) {
     main { padding: 24px 16px 32px; } .grid { gap: 12px; } .card { padding: 16px; }
     .big { font-size: 48px; } .table-wrap { margin: 0 -16px -16px; } th, td { padding: 10px 16px; }
     #chart { height: 240px; }
   }
+  /* Bố cục có thanh bên trái */
+  :root { --side: #f6f7f9; --side-w: 248px; }
+  :root[data-theme="dark"] { --side: #0e141c; }
+  .app { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 100vh; }
+  main { width: 100%; }
+  .sidebar { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 20px; padding: 20px 12px;
+             background: var(--side); border-right: 1px solid var(--line); overflow-y: auto; z-index: 30; }
+  .sidebar svg { width: 20px; height: 20px; flex: none; }
+  .brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px; }
+  .brand-ico { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--accent); color: #fff; }
+  .brand b { display: block; font-size: 16px; line-height: 1.2; }
+  .brand small, .side-status small { display: block; font-size: 12px; color: var(--muted); }
+  .side-nav { display: grid; gap: 4px; }
+  .side-nav a { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: var(--muted); font-size: 15px; font-weight: 500;
+                text-decoration: none; white-space: nowrap; transition: background .15s, color .15s; }
+  .side-nav a:hover { background: var(--soft); color: var(--ink); }
+  .side-nav a.active { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font-weight: 600; }
+  .side-nav a:focus-visible, .theme-btn:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .side-status { margin-top: auto; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--surface);
+                 border: 1px solid var(--line); border-left: 4px solid var(--lv, var(--muted)); }
+  .side-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--lv, var(--muted)); }
+  .side-status b { display: block; font-size: 15px; color: var(--lv, var(--ink)); }
+  .side-status .num { display: block; font-size: 12px; color: var(--muted); }
+  .head-left { display: flex; align-items: center; gap: 12px; }
+  header { align-items: center; }
+  .view[hidden] { display: none; }
+  #weather:not([hidden]) + #wxNone { display: none; }
+  .scrim { display: none; }
+  /* Thu gọn: chỉ còn biểu tượng */
+  body.nav-collapsed { --side-w: 68px; }
+  body.nav-collapsed .nav-label { display: none; }
+  body.nav-collapsed .side-nav a, body.nav-collapsed .brand, body.nav-collapsed .side-status { justify-content: center; padding-left: 0; padding-right: 0; }
+  body.nav-collapsed .side-status { border-left-width: 1px; }
+  @media (max-width: 1150px) { .span-7, .span-5 { grid-column: span 12; } }
+  /* Màn hình hẹp: thanh bên trượt ra từ mép trái */
+  @media (max-width: 900px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .sidebar { position: fixed; left: 0; top: 0; width: 264px; transform: translateX(-100%); transition: transform .2s ease; }
+    body.nav-open .sidebar { transform: none; box-shadow: 0 0 40px rgba(0, 0, 0, .25); }
+    body.nav-open .scrim { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, .4); z-index: 20; }
+    body.nav-collapsed .nav-label { display: revert; }
+    body.nav-collapsed .side-nav a, body.nav-collapsed .brand, body.nav-collapsed .side-status { justify-content: flex-start; padding-left: 12px; padding-right: 12px; }
+    h1 { font-size: 22px; }
+  }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+  /* Trợ lý AI và Cài đặt AI (ai-client.js) */
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
+  .btn.stop { color: var(--red); border-color: var(--red); }
+  .btn:disabled, select:disabled, input:disabled { opacity: .55; cursor: not-allowed; }
+  .ai-card { display: flex; flex-direction: column; min-height: calc(100vh - 170px); }
+  .ai-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 4px 2px 16px; min-height: 240px; max-height: calc(100vh - 330px); }
+  .ai-hello { color: var(--muted); font-size: 15px; line-height: 1.6; max-width: 640px; }
+  .ai-hello b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 4px; }
+  .ai-msg { max-width: min(760px, 92%); padding: 12px 16px; border-radius: 14px; font-size: 15px; line-height: 1.6; position: relative; }
+  .ai-msg.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; white-space: pre-wrap; }
+  .ai-msg.assistant { align-self: flex-start; background: var(--soft); border-bottom-left-radius: 4px; }
+  .ai-msg.err { border: 1px solid var(--red); }
+  .ai-body p { margin: 0 0 8px; } .ai-body p:last-child { margin-bottom: 0; }
+  .ai-body ul, .ai-body ol { margin: 4px 0 8px; padding-left: 22px; }
+  .ai-body h4 { margin: 8px 0 4px; font-size: 15px; }
+  .ai-body code { font-size: 13px; background: var(--surface); padding: 1px 5px; border-radius: 4px; }
+  .ai-err { color: var(--red); font-weight: 600; }
+  .ai-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .ai-tools span { font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
+  .sens-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .sens-row small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .sens-list { margin: 12px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+  .sens-ai { margin-top: 12px; padding: 12px 16px; border-radius: 10px; background: var(--soft); font-size: 15px; line-height: 1.6; }
+  .sens-ai p { margin: 0 0 8px; } .sens-ai ul { margin: 4px 0 8px; padding-left: 20px; } .sens-ai h4 { margin: 8px 0 4px; }
+  .ai-copy { margin-top: 8px; font: inherit; font-size: 12px; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; }
+  .ai-copy:hover { color: var(--accent); }
+  .ai-dots { display: inline-flex; gap: 4px; } .ai-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: aiDot 1s infinite ease-in-out; }
+  .ai-dots i:nth-child(2) { animation-delay: .15s; } .ai-dots i:nth-child(3) { animation-delay: .3s; }
+  @keyframes aiDot { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+  .ai-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+  .ai-chip { font: inherit; font-size: 13px; color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+             border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+  .ai-chip:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+  .ai-form { display: flex; gap: 8px; align-items: flex-end; }
+  .form textarea { font: inherit; font-size: 13px; line-height: 1.5; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+                   padding: 10px 12px; width: 100%; box-sizing: border-box; resize: vertical; font-family: ui-monospace, Consolas, monospace; }
+  .form textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .risk-levels { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 12px; }
+  .risk-levels div { display: grid; gap: 4px; }
+  .risk-sum { font-size: 16px; line-height: 1.6; margin: 0 0 16px; }
+  .risk-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 32px; }
+  .risk-cols h3 { font-size: 14px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+  .risk-cols ul { margin: 0; padding-left: 20px; line-height: 1.6; font-size: 15px; }
+  .risk-json summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 16px; }
+  .risk-json pre { font-size: 12px; background: var(--soft); padding: 12px; border-radius: 10px; overflow: auto; max-height: 320px; }
+  @media (max-width: 760px) { .risk-cols { grid-template-columns: 1fr; } }
+  .ai-form textarea, .form input, .form select { font: inherit; font-size: 15px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; box-sizing: border-box; }
+  .ai-form textarea { resize: vertical; min-height: 48px; max-height: 200px; }
+  .ai-form textarea:focus, .form input:focus, .form select:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .ai-form .btn { padding: 12px 20px; }
+  .form { display: grid; gap: 16px; }
+  .form label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+  .form small { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .form [hidden] { display: none; }
+  #cfgMsg, #mailMsg { min-height: 20px; font-weight: 600; }
+  #cfgMsg[data-kind="ok"], #mailMsg[data-kind="ok"] { color: var(--normal); }
+  #cfgMsg[data-kind="warn"], #mailMsg[data-kind="warn"] { color: var(--yellow); }
+  #cfgMsg[data-kind="err"], #mailMsg[data-kind="err"] { color: var(--red); }
+  .mail-checks { display: grid; gap: 10px; }
+  .form label.check { display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 15px; flex-wrap: wrap; }
+  .form label.check input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+  .mail-log { display: grid; gap: 8px; font-size: 14px; }
+  .mail-log div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+  .help ol { margin: 0; padding-left: 20px; line-height: 1.7; font-size: 14px; } .help p { font-size: 14px; color: var(--muted); line-height: 1.6; }
+  @media (max-width: 640px) { .ai-card { min-height: calc(100vh - 140px); } .ai-log { max-height: none; } .ai-msg { max-width: 100%; } }
+
+  /* Mô phỏng 5 ngày tới (outlook-client.js) */
+  .ol-days tr { cursor: pointer; } .ol-days tr.on td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  #olChart { width: 100%; height: 280px; display: block; }
+  @media (max-width: 640px) { #olChart { height: 220px; } }
 </style>
 </head>
 <body>
+<div class="app">
+  <aside class="sidebar" id="sidebar" aria-label="Điều hướng">
+    <div class="brand">
+      <span class="brand-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8c2.5-2 4.5-2 7 0s4.5 2 7 0 4-2 6 0M2 14c2.5-2 4.5-2 7 0s4.5 2 7 0 4-2 6 0M2 20c2.5-2 4.5-2 7 0s4.5 2 7 0 4-2 6 0"/></svg></span>
+      <span class="nav-label"><b>Trạm đo lũ</b><small>ESP32 · giám sát lũ</small></span>
+    </div>
+    <nav class="side-nav">
+      <a href="#overview" data-nav="overview" title="Tổng quan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span class="nav-label">Tổng quan</span></a>
+      <a href="#weather" data-nav="weather" title="Thời tiết"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 0 0 .5-8.97A6 6 0 0 0 6.3 11.2 4 4 0 0 0 7 19z"/></svg><span class="nav-label">Thời tiết</span></a>
+      <a href="#events" data-nav="events" title="Nhật ký cảnh báo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg><span class="nav-label">Nhật ký cảnh báo</span></a>
+      <a href="#data" data-nav="data" title="Dữ liệu 7 ngày"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg><span class="nav-label">Dữ liệu 7 ngày</span></a>
+      <a href="#station" data-nav="station" title="Tình trạng trạm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a14.5 14.5 0 0 1 20 0"/><path d="M12 20h.01"/></svg><span class="nav-label">Tình trạng trạm</span></a>
+      <a href="#ai" data-nav="ai" title="Trợ lý AI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7.5l.9 1.9 1.9.9-1.9.9-.9 1.9-.9-1.9-1.9-.9 1.9-.9z"/></svg><span class="nav-label">Trợ lý AI</span></a>
+      <a href="#settings" data-nav="settings" title="Cài đặt AI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M17 6l3 3M15 8l2 2"/></svg><span class="nav-label">Cài đặt</span></a>
+    </nav>
+    <div class="side-status" id="sideStatus" title="Mức cảnh báo hiện tại">
+      <span class="side-dot"></span>
+      <span class="nav-label"><small>Mức hiện tại</small><b id="sideLevel">Chưa có dữ liệu</b><span class="num" id="sideVals"></span></span>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
 <main>
   <header>
-    <div>
-      <h1>Trạm đo lũ</h1>
-      <div class="sub">Mực nước, lưu lượng và độ ẩm đất, cập nhật mỗi 5 giây</div>
+    <div class="head-left">
+      <button class="theme-btn" id="navToggle" type="button" aria-label="Thu gọn / mở thanh điều hướng" title="Thu gọn / mở thanh điều hướng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      <div>
+        <h1 id="viewTitle">Tổng quan</h1>
+        <div class="sub" id="viewSub">Mực nước, lưu lượng và độ ẩm đất, cập nhật mỗi 5 giây</div>
+      </div>
     </div>
     <div class="head-right">
       <div class="pill"><span class="dot" id="dot"></span><span id="conn">Đang tải...</span></div>
+      <button class="theme-btn" id="notifyBtn" type="button" aria-label="Bật/tắt thông báo khi có cảnh báo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+      </button>
       <button class="theme-btn" id="themeBtn" type="button" aria-label="Đổi giao diện sáng/tối" title="Đổi giao diện sáng/tối">
         <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
         <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
@@ -167,8 +326,11 @@ try { document.documentElement.dataset.theme = localStorage.getItem('theme') ===
   </header>
 
   <div class="sensor-warns" id="sensorWarns" role="alert" hidden></div>
+  <div class="sensor-warns" id="extraWarns" role="status" hidden></div>
+  <div class="sensor-warns" id="olWarns" role="status" hidden></div>
 
-  <div class="grid">
+  <!-- Mỗi .view là một trang, chọn bằng thanh bên trái (đoạn script cuối file) -->
+  <div class="grid view" data-view="overview">
     <section class="card status span-7" id="statusCard">
       <div class="body">
         <div>
@@ -184,11 +346,13 @@ try { document.documentElement.dataset.theme = localStorage.getItem('theme') ===
     <section class="card span-5">
       <div class="card-head"><h2>Dự báo mực nước</h2><span class="label">Mô hình hồi quy</span></div>
       <div id="fc"><div class="empty">Đang tải...</div></div>
+      <div class="meta" id="fcAcc"></div>
     </section>
 
     <section class="card metric span-4">
       <div class="label">Lưu lượng</div>
       <div class="value num"><span id="q">--</span><small>L/phút</small></div>
+      <div class="fc-mini" id="qFc"></div>
     </section>
     <section class="card metric span-4">
       <div class="label">Tổng lưu lượng từ lúc bật trạm</div>
@@ -197,8 +361,36 @@ try { document.documentElement.dataset.theme = localStorage.getItem('theme') ===
     <section class="card metric span-4">
       <div class="label">Độ ẩm đất</div>
       <div class="value num"><span id="w">--</span><small>%</small></div>
+      <div class="fc-mini" id="wFc"></div>
     </section>
 
+    <section class="card span-12">
+      <div class="card-head">
+        <h2 id="chartTitle">Mực nước theo thời gian</h2>
+        <div class="legend">
+          <span><i style="border-color:var(--accent)"></i>Đo được</span>
+          <span><i style="border-color:var(--accent);border-top-style:dashed"></i>Dự báo</span>
+          <span><i style="border-color:var(--yellow);border-top-style:dashed"></i>Ngưỡng vàng</span>
+          <span><i style="border-color:var(--red);border-top-style:dashed"></i>Ngưỡng đỏ</span>
+        </div>
+      </div>
+      <div class="tools chart-tools">
+        <div class="seg" id="metricSeg"><button type="button" class="on" data-m="h">Mực nước</button><button type="button" data-m="q">Lưu lượng</button><button type="button" data-m="w">Độ ẩm đất</button></div>
+        <div class="seg" id="rangeSeg"><button type="button" data-r="15">15 phút</button><button type="button" class="on" data-r="60">1 giờ</button><button type="button" data-r="360">6 giờ</button><button type="button" data-r="1440">24 giờ</button></div>
+      </div>
+      <div class="chart-box"><svg id="chart"></svg><div class="tip"></div></div>
+    </section>
+
+    <section class="card span-12" id="aiRisk">
+      <div class="card-head">
+        <h2>Đánh giá nguy cơ bằng AI</h2>
+        <div class="tools"><span class="label" id="aiRiskAt"></span><button class="btn primary" id="aiRiskBtn" type="button">Đánh giá ngay</button></div>
+      </div>
+      <div id="aiRiskBody"><div class="empty">Bấm "Đánh giá ngay" để AI tổng hợp số đo, dự báo, thời tiết và mô phỏng 5 ngày thành một bản đánh giá.</div></div>
+    </section>
+  </div>
+
+  <div class="grid view" data-view="weather">
     <section class="card span-12" id="weather" hidden>
       <div class="card-head"><h2 id="wxTitle">Thời tiết</h2><span class="label" id="wxUpdated"></span></div>
       <div class="wx">
@@ -216,22 +408,43 @@ try { document.documentElement.dataset.theme = localStorage.getItem('theme') ===
         </div>
       </div>
     </section>
+    <section class="card span-12" id="wxNone"><div class="empty">Chưa bật phần thời tiết. Tạo file <b>web/weather.json</b> với API key OpenWeatherMap rồi chạy lại server.</div></section>
 
-    <section class="card span-12">
+    <section class="card span-12" id="outlook" hidden>
       <div class="card-head">
-        <h2 id="chartTitle">Mực nước theo thời gian</h2>
-        <div class="legend">
-          <span><i style="border-color:var(--accent)"></i>Đo được</span>
-          <span><i style="border-color:var(--accent);border-top-style:dashed"></i>Dự báo</span>
-          <span><i style="border-color:var(--yellow);border-top-style:dashed"></i>Ngưỡng vàng</span>
-          <span><i style="border-color:var(--red);border-top-style:dashed"></i>Ngưỡng đỏ</span>
-        </div>
+        <h2>Mô phỏng 5 ngày tới theo dự báo mưa</h2>
+        <span class="label" id="olNote"></span>
       </div>
-      <div class="chart-box"><svg id="chart"></svg><div class="tip"></div></div>
+      <div class="meta" style="margin:-8px 0 16px">Trạm là mô hình đặt trong nhà: đây là ước tính <b>nếu mưa như dự báo đổ vào mô hình</b>, xuất phát từ số đo hiện tại. Không phải số đo thật.</div>
+      <div class="table-wrap flat">
+        <table>
+          <thead><tr><th>Ngày</th><th class="n">Mưa</th><th class="n">Độ ẩm đất</th><th class="n">Mực nước cao nhất</th><th class="n">Lưu lượng cao nhất</th><th>Mức</th></tr></thead>
+          <tbody id="olDays" class="ol-days"></tbody>
+        </table>
+      </div>
+      <div class="card-head" style="margin:24px 0 8px">
+        <h2 id="olChartTitle">Theo từng mốc 3 giờ</h2>
+        <div class="seg" id="olSeg"><button type="button" class="on" data-m="soil_pct">Độ ẩm đất</button><button type="button" data-m="h_nuoc_cm">Mực nước</button><button type="button" data-m="flow_lpm">Lưu lượng</button></div>
+      </div>
+      <div class="chart-box"><svg id="olChart"></svg><div class="tip"></div></div>
     </section>
+  </div>
 
+  <div class="grid view" data-view="events">
     <section class="card span-12">
-      <div class="card-head"><h2>Bản tin 7 ngày gần nhất</h2><span class="label">Bấm vào một ngày để xem chi tiết</span></div>
+      <div class="card-head"><h2>Nhật ký cảnh báo</h2><span class="label" id="evCount"></span></div>
+      <div class="table-wrap" style="max-height:560px">
+        <table class="wide">
+          <thead><tr><th>Bắt đầu</th><th>Mức cao nhất</th><th>Kéo dài</th><th>Nguồn</th><th class="n">Đỉnh (H · Q · độ ẩm)</th><th>Cảm biến</th></tr></thead>
+          <tbody id="events"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid view" data-view="data">
+    <section class="card span-12">
+      <div class="card-head"><h2>Bản tin 7 ngày gần nhất</h2><div class="tools"><span class="label">Bấm vào một ngày để xem chi tiết</span><a class="btn" href="/api/export.csv" download>Tải CSV 7 ngày</a></div></div>
       <div class="table-wrap">
         <table class="wide">
           <thead><tr><th>Ngày</th><th class="n">Bản tin</th><th>Mức cao nhất</th><th class="n">H cao nhất (cm)</th>
@@ -247,6 +460,7 @@ try { document.documentElement.dataset.theme = localStorage.getItem('theme') ===
         <div class="tools">
           <label class="label" for="daySel">Chọn ngày</label>
           <select id="daySel"></select>
+          <a class="btn" id="csvDay" href="#" download>Tải CSV ngày này</a>
           <button class="btn" id="closeDetail" type="button">Đóng</button>
         </div>
       </div>
@@ -263,14 +477,155 @@ try { document.documentElement.dataset.theme = localStorage.getItem('theme') ===
       </div>
     </section>
   </div>
+
+  <div class="grid view" data-view="station">
+    <section class="card span-5">
+      <div class="card-head"><h2>Tình trạng trạm</h2><span class="label">24 giờ gần nhất</span></div>
+      <div id="health"><div class="empty">Đang tải...</div></div>
+    </section>
+
+    <section class="card span-7">
+      <div class="card-head"><h2>Ngưỡng cảnh báo</h2><span class="label">Đọc từ firmware/config.h</span></div>
+      <div class="table-wrap flat">
+        <table>
+          <thead><tr><th>Đại lượng</th><th class="n">Cảnh báo vàng</th><th class="n">Cảnh báo đỏ</th></tr></thead>
+          <tbody id="thrRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card span-12" id="sensCard">
+      <div class="card-head">
+        <h2>Cảm biến</h2>
+        <div class="tools"><div class="seg" id="sensSeg"><button type="button" class="on" data-h="24">24 giờ</button><button type="button" data-h="168">7 ngày</button></div>
+          <button class="btn" type="button" id="sensAi">AI giải thích</button></div>
+      </div>
+      <div class="meta" style="margin:-8px 0 8px">Server tự kiểm tra số liệu để nhận ra nhiễu, lỗi dây hoặc tác động thử. Dữ liệu gốc không bị sửa.</div>
+      <div id="sensBody"><div class="empty">Đang tải...</div></div>
+      <div id="sensAiOut"></div>
+    </section>
+  </div>
+
+  <div class="grid view" data-view="ai">
+    <section class="card span-12 ai-card">
+      <div class="card-head">
+        <h2>Trợ lý AI</h2>
+        <div class="tools"><span class="label" id="aiModel"></span><a class="btn" href="#overview" id="aiGoRisk">Đánh giá nguy cơ</a><button class="btn" id="aiNew" type="button">Cuộc trò chuyện mới</button></div>
+      </div>
+      <div class="empty" id="aiSetup" hidden>Chưa gắn API key. Vào <a href="#settings">Cài đặt AI</a> để chọn nhà cung cấp và dán API key (ví dụ Gemini).</div>
+      <div class="ai-log" id="aiLog" aria-live="polite"></div>
+      <div class="ai-chips" id="aiChips"></div>
+      <form class="ai-form" id="aiForm">
+        <textarea id="aiInput" rows="2" placeholder="Hỏi về mực nước, nguy cơ lũ, dữ liệu 7 ngày, dự báo mưa… (Enter để gửi, Shift+Enter xuống dòng)" aria-label="Câu hỏi"></textarea>
+        <button class="btn primary" id="aiSend" type="submit">Gửi</button>
+      </form>
+      <div class="meta" style="margin-top:8px">AI trả lời dựa trên số liệu trạm gửi kèm mỗi câu hỏi và có thể sai; không thay thế cảnh báo chính thức.</div>
+    </section>
+  </div>
+
+  <div class="grid view" data-view="settings">
+    <section class="card span-7">
+      <div class="card-head"><h2>Mô hình AI</h2><span class="label" id="aiCfgState"></span></div>
+      <form class="form" id="aiCfg" autocomplete="off">
+        <label>Nhà cung cấp<select id="cfgProvider"></select></label>
+        <label>API key
+          <input id="cfgKey" type="password" spellcheck="false">
+          <small id="cfgKeyLink"></small>
+        </label>
+        <label>Model
+          <input id="cfgModel" list="cfgModels" spellcheck="false">
+          <datalist id="cfgModels"></datalist>
+          <small>Bấm "Kiểm tra kết nối" để lấy danh sách model của nhà cung cấp.</small>
+        </label>
+        <label id="cfgEffortRow">Mức suy nghĩ<select id="cfgEffort"></select><small>Cao hơn thì trả lời kỹ hơn nhưng chậm và tốn hơn.</small></label>
+        <label>Địa chỉ API<input id="cfgBase" spellcheck="false"><small>Thường để nguyên mặc định.</small></label>
+        <label>System instruction (chỉ dẫn hệ thống)
+          <textarea id="cfgPrompt" rows="14" spellcheck="false"></textarea>
+          <small><span id="cfgPromptInfo"></span> · <a href="#" id="cfgPromptReset">Khôi phục mặc định</a> · Dùng chung cho mọi nhà cung cấp, cho cả Trợ lý AI và Đánh giá nguy cơ. Xem <a href="/api/ai/snapshot" target="_blank">số liệu gửi kèm</a> · schema <a href="/api/ai/schema/station" target="_blank">số liệu</a>, <a href="/api/ai/schema/risk" target="_blank">đánh giá nguy cơ</a>.</small>
+        </label>
+        <label id="cfgAdminRow">Mật khẩu quản trị<input id="cfgAdmin" type="password"></label>
+        <small id="cfgAdminNote"></small>
+        <div class="tools">
+          <button class="btn primary" type="submit">Lưu</button>
+          <button class="btn" type="button" id="cfgTest">Kiểm tra kết nối</button>
+          <button class="btn" type="button" id="cfgClearKey" hidden>Xoá key</button>
+        </div>
+        <div id="cfgMsg" role="status"></div>
+      </form>
+    </section>
+    <section class="card span-5 help">
+      <div class="card-head"><h2>Gắn API key Gemini</h2></div>
+      <ol>
+        <li>Mở <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, đăng nhập Google, bấm <b>Create API key</b>.</li>
+        <li>Chọn nhà cung cấp <b>Google Gemini</b>, dán key vào ô API key.</li>
+        <li>Bấm <b>Kiểm tra kết nối</b>, chọn model trong danh sách, rồi bấm <b>Lưu</b>.</li>
+        <li>Mở trang <a href="#ai">Trợ lý AI</a> và đặt câu hỏi.</li>
+      </ol>
+      <p>Key được lưu trong <b>web/settings.json</b> trên máy chạy server (không đưa lên git) và không bao giờ gửi xuống trình duyệt. Chỉ máy chạy server được sửa; muốn sửa từ máy khác trong mạng LAN, thêm <code>"adminPassword"</code> vào settings.json.</p>
+    </section>
+
+    <section class="card span-7" id="mailCard">
+      <div class="card-head"><h2>Thông báo email</h2><span class="label" id="mailState"></span></div>
+      <form class="form" id="mailCfg" autocomplete="off">
+        <label>Email gửi (Gmail)<input id="mailUser" type="email" spellcheck="false" placeholder="ten.ban@gmail.com"></label>
+        <label>Mật khẩu ứng dụng
+          <input id="mailPass" type="password" spellcheck="false">
+          <small>16 ký tự, tạo tại <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a>. Không dùng mật khẩu Gmail thường.</small>
+        </label>
+        <label>Người nhận<input id="mailTo" spellcheck="false" placeholder="Để trống = gửi cho chính email gửi"><small>Nhiều địa chỉ cách nhau bằng dấu phẩy.</small></label>
+        <div class="mail-checks">
+          <label class="check"><input type="checkbox" id="mailAlerts"> Khi đổi mức cảnh báo</label>
+          <label class="check"><input type="checkbox" id="mailOffline"> Khi mất / có lại kết nối</label>
+          <label class="check"><input type="checkbox" id="mailDaily"> Báo cáo cuối ngày lúc <input id="mailAt" type="time" style="width:auto;padding:4px 8px"></label>
+          <label class="check"><input type="checkbox" id="mailAi"> Kèm nhận xét của trợ lý AI</label>
+        </div>
+        <details><summary class="label" style="cursor:pointer">Nâng cao</summary>
+          <div class="form" style="margin-top:12px">
+            <label>Máy chủ SMTP<input id="mailHost" spellcheck="false"></label>
+            <label>Cổng<select id="mailPort"><option value="465">465 (SSL/TLS)</option><option value="587">587 (STARTTLS)</option></select></label>
+            <label>Địa chỉ dashboard trong email<input id="mailDash" spellcheck="false"><small id="mailDashHint"></small></label>
+          </div>
+        </details>
+        <small id="mailAdminNote"></small>
+        <div class="tools">
+          <button class="btn primary" type="submit">Lưu</button>
+          <button class="btn" type="button" id="mailTest">Gửi email thử</button>
+          <button class="btn" type="button" id="mailReport">Gửi báo cáo hôm nay</button>
+          <a class="btn" href="/api/email/preview?type=report" target="_blank" id="mailPreview">Xem trước báo cáo</a>
+          <button class="btn" type="button" id="mailClearPass" hidden>Xoá mật khẩu</button>
+        </div>
+        <div id="mailMsg" role="status"></div>
+      </form>
+    </section>
+    <section class="card span-5 help">
+      <div class="card-head"><h2>Đã gửi gần đây</h2></div>
+      <div id="mailLog"><div class="empty">Chưa gửi email nào từ lúc bật server.</div></div>
+      <p>Email đổi mức cảnh báo: tối đa 1 email mỗi 10 phút khi mức nhảy lên xuống liên tục; lên mức đỏ luôn gửi ngay. Mất kết nối quá 1 phút mới báo. AI lỗi hoặc hết hạn mức thì vẫn gửi phần số liệu.</p>
+    </section>
+
+    <section class="card span-12">
+      <div class="card-head"><h2>Bảo vệ dashboard</h2><span class="label" id="authState"></span></div>
+      <form class="form" id="authForm" autocomplete="off" style="max-width:560px">
+        <p class="meta" style="margin:0">Khi bật, máy khác trong mạng LAN phải nhập mật khẩu mới xem được dashboard và hỏi AI. Máy chạy server và ESP32 không cần đăng nhập.</p>
+        <label>Mật khẩu mới<input id="authPass" type="password" autocomplete="new-password" placeholder="Ít nhất 6 ký tự"></label>
+        <div class="tools">
+          <button class="btn primary" type="submit">Lưu mật khẩu</button>
+          <button class="btn" type="button" id="authOff" hidden>Tắt bảo vệ</button>
+          <button class="btn" type="button" id="authLogout" hidden>Đăng xuất</button>
+        </div>
+        <div id="authMsg" role="status" style="font-weight:600;min-height:20px"></div>
+      </form>
+    </section>
+  </div>
 </main>
+</div>
 
 <script>
 // Phải khớp YELLOW_CM / RED_CM trong config.h của ESP32
-const YELLOW_CM = 4.0, RED_CM = 7.0;
+let YELLOW_CM = 4.0, RED_CM = 7.0;   // let: extras-client.js cập nhật lại từ /api/config (đọc config.h)
 // Phải khớp SOIL_*_PCT và FLOW_*_LPM trong config.h của ESP32
-const SOIL_YELLOW_PCT = 70.0, SOIL_RED_PCT = 90.0;
-const FLOW_YELLOW_LPM = 10.0, FLOW_RED_LPM = 20.0;
+let SOIL_YELLOW_PCT = 70.0, SOIL_RED_PCT = 90.0;
+let FLOW_YELLOW_LPM = 10.0, FLOW_RED_LPM = 20.0;
 const CHART_WINDOW_MS = 60 * 60 * 1000;   // biểu đồ mực nước luôn hiện 1 giờ gần nhất
 const OFFLINE_MS = 20 * 1000;     // ESP32 báo cáo 5 giây/lần, quá 20 giây (lỡ 3-4 bản tin) coi là mất kết nối
 const NEED_MIN = 5;                 // forecast.js cần 5 phút dữ liệu liên tục
@@ -570,6 +925,69 @@ addEventListener('resize', () => {
 });
 refresh();
 setInterval(refresh, 5000);
+</script>
+<!-- Tính năng bổ sung: phải nạp sau đoạn script gốc ở trên -->
+<script src="/extras-client.js"></script>
+<script src="/ai-client.js"></script>
+<script src="/outlook-client.js"></script>
+<script src="/email-client.js"></script>
+<script>
+// ---------- Thanh bên trái: chuyển trang, thu gọn, mức cảnh báo hiện tại ----------
+(() => {
+  const VIEWS = {
+    overview: ['Tổng quan', 'Mực nước, lưu lượng và độ ẩm đất, cập nhật mỗi 5 giây'],
+    weather:  ['Thời tiết', 'Thời tiết hiện tại và lượng mưa 24 giờ tới'],
+    events:   ['Nhật ký cảnh báo', 'Các đợt cảnh báo trong 7 ngày gần nhất'],
+    data:     ['Dữ liệu 7 ngày', 'Bản tin theo ngày, xem chi tiết và tải CSV'],
+    station:  ['Tình trạng trạm', 'Kết nối của ESP32 và các ngưỡng cảnh báo'],
+    ai:       ['Trợ lý AI', 'Hỏi đáp về số liệu trạm bằng mô hình ngôn ngữ'],
+    settings: ['Cài đặt', 'Mô hình AI, API key và thông báo email'],
+  };
+  const views = [...document.querySelectorAll('.view')], links = [...document.querySelectorAll('[data-nav]')];
+  const narrow = () => matchMedia('(max-width: 900px)').matches;
+  const redraw = () => dispatchEvent(new Event('resize'));   // script gốc vẽ lại biểu đồ theo bề rộng mới
+
+  function fillThresholds() {
+    const row = (name, y, r, u) => `<tr><td>${name}</td><td class="n num" style="color:var(--yellow)">≥ ${y} ${u}</td><td class="n num" style="color:var(--red)">≥ ${r} ${u}</td></tr>`;
+    $('thrRows').innerHTML = row('Mực nước', YELLOW_CM, RED_CM, 'cm') + row('Lưu lượng', FLOW_YELLOW_LPM, FLOW_RED_LPM, 'L/phút') + row('Độ ẩm đất', SOIL_YELLOW_PCT, SOIL_RED_PCT, '%');
+  }
+  function show(name) {
+    if (!VIEWS[name]) name = 'overview';
+    for (const v of views) v.hidden = v.dataset.view !== name;
+    for (const a of links) { const on = a.dataset.nav === name; a.classList.toggle('active', on); a.toggleAttribute('aria-current', on); }
+    $('viewTitle').textContent = VIEWS[name][0];
+    $('viewSub').textContent = VIEWS[name][1];
+    document.body.classList.remove('nav-open');
+    if (name === 'station') fillThresholds();
+    scrollTo(0, 0);
+    redraw();
+  }
+  addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+  try { if (localStorage.getItem('navCollapsed') === '1') document.body.classList.add('nav-collapsed'); } catch {}
+  $('navToggle').onclick = () => {
+    if (narrow()) { document.body.classList.toggle('nav-open'); return; }
+    const c = document.body.classList.toggle('nav-collapsed');
+    try { localStorage.setItem('navCollapsed', c ? '1' : '0'); } catch {}
+    redraw();
+  };
+  $('scrim').onclick = () => document.body.classList.remove('nav-open');
+  addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('nav-open'); });
+
+  // Mức hiện tại ở chân thanh bên: cập nhật sau mỗi lần script gốc vẽ xong
+  const renderPrev = render;
+  render = function (data, fc) {
+    renderPrev(data, fc);
+    try {
+      const cur = data[data.length - 1], online = Date.now() - Date.parse(cur.received_at) < OFFLINE_MS;
+      $('sideStatus').style.setProperty('--lv', online ? LEVEL[cur.level].color : 'var(--muted)');
+      $('sideLevel').textContent = online ? LEVEL[cur.level].text : 'Mất kết nối';
+      $('sideVals').textContent = `${cur.h_nuoc_cm.toFixed(1)} cm · ${cur.flow_lpm.toFixed(1)} L/phút · ${cur.soil_pct.toFixed(0)} %`;
+    } catch {}
+  };
+
+  show(location.hash.slice(1));
+})();
 </script>
 </body>
 </html>

@@ -42,7 +42,15 @@ function addDaily(rec) {
 // Ngày theo giờ máy chạy server, dạng YYYY-MM-DD
 const keepFrom = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.setDate(d.getDate() - (KEEP_DAYS - 1)); };
 
-// Nạp lại bản tin của 7 ngày gần nhất khi khởi động (data.jsonl vẫn giữ toàn bộ)
+// Lưu trữ (archive.js): bản tin cũ hơn 14 ngày chuyển sang data-archive/*.jsonl.gz, lúc bật server và 03:00 hằng ngày
+const archive = require('./archive');
+try { archive.rotate(); } catch (e) { console.error('Loi luu tru data.jsonl:', e.message); }
+setInterval(() => {
+  const d = new Date();
+  if (d.getHours() === 3 && d.getMinutes() === 0) { try { archive.rotate(); } catch (e) { console.error('Loi luu tru data.jsonl:', e.message); } }
+}, 60000).unref();
+
+// Nạp lại bản tin của 7 ngày gần nhất khi khởi động (data.jsonl giữ 14 ngày, cũ hơn nằm trong data-archive/)
 let history = [];
 if (fs.existsSync(DATA_FILE)) {
   const from = keepFrom();
@@ -103,10 +111,15 @@ async function fetchWeather() {
     time: f.dt * 1000, temp: f.main.temp, rain_mm: (f.rain && f.rain['3h']) || 0, pop: f.pop,
     icon: f.weather[0].icon, desc: f.weather[0].description,
   }));
+  // Toàn bộ 40 mốc 3 giờ = 5 ngày tới, cho phần mô phỏng nhiều ngày (outlook.js)
+  const all = fc.list.map(f => ({
+    time: f.dt * 1000, temp: f.main.temp, humidity: f.main.humidity, wind: (f.wind && f.wind.speed) || 0,
+    rain_mm: (f.rain && f.rain['3h']) || 0, pop: f.pop || 0, icon: f.weather[0].icon, desc: f.weather[0].description,
+  }));
   return {
     city: cur.name, temp: cur.main.temp, feels: cur.main.feels_like, humidity: cur.main.humidity, wind: cur.wind.speed,
     desc: cur.weather[0].description, icon: cur.weather[0].icon, rain_1h: (cur.rain && cur.rain['1h']) || 0,
-    rain_24h: next.reduce((s, f) => s + f.rain_mm, 0), next, updated: Date.now(),
+    rain_24h: next.reduce((s, f) => s + f.rain_mm, 0), next, all, updated: Date.now(),
   };
 }
 
@@ -134,8 +147,43 @@ function sendJson(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
+// Tính năng bổ sung (extras.js): thêm API mới, Telegram, sai số dự báo. Không thay đổi các đường dẫn cũ.
+const extras = require('./extras')({ getHistory: () => history, getModel: () => model, forecastLatest, HORIZONS_S, sendJson });
+
+// Mô phỏng 5 ngày tới theo dự báo mưa (outlook.js); null khi chưa bật thời tiết hoặc chưa lấy được
+const outlook = require('./outlook');
+const { readThresholds } = require('./extras');
+
+// Phát hiện cảm biến bất thường (anomaly.js): gắn vào nhật ký cảnh báo để đánh dấu cảnh báo có thể là giả
+const anomaly = require('./anomaly');
+const getAnomalies = () => anomaly.detectCached(history, readThresholds());
+extras.setSuspect((s, e) => anomaly.overlapping(getAnomalies(), s, e).map(a => a.label));
+function getOutlook() {
+  const w = weatherCache.data;
+  if (!w || !Array.isArray(w.all)) return null;
+  return { city: w.city, weather_updated: w.updated, ...outlook.simulate(w.all, history[history.length - 1] || null, readThresholds()) };
+}
+
+// Trợ lý AI (ai.js): gắn API key của mô hình ngôn ngữ để hỏi đáp về dữ liệu trạm. Cấu hình trong settings.json.
+const ai = require('./ai')({
+  getHistory: () => history, getModel: () => model, forecastLatest, HORIZONS_S, daySummaries,
+  getWeather: () => weatherCache.data, getOutlook, getAnomalies, extras, readThresholds, sendJson,
+});
+
+// Thông báo email (notify-email.js): đổi mức cảnh báo, mất kết nối, báo cáo cuối ngày. Cấu hình trong settings.json → "email".
+const email = require('./notify-email')({
+  getHistory: () => history, readThresholds, getOutlook, getAnomalies, daySummaries, extras, ai, sendJson, port: PORT,
+});
+
+// Bảo vệ dashboard bằng mật khẩu (auth.js), mặc định tắt; bật trên trang Cài đặt
+const auth = require('./auth')({ sendJson });
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (auth.handle(req, res, url)) return;
+  if (extras.handle(req, res, url)) return;
+  if (ai.handle(req, res, url)) return;
+  if (email.handle(req, res, url)) return;
 
   // ESP32 gửi dữ liệu lên đây
   if (req.method === 'POST' && url.pathname === '/flood') {
@@ -155,9 +203,12 @@ const server = http.createServer((req, res) => {
         if (d[k] !== undefined) rec[k] = d[k];
       }
       history.push(rec);
+      extras.onRecord(rec);
+      email.onRecord(rec);
       const from = keepFrom();
       while (history.length && Date.parse(history[0].received_at) < from) history.shift();
-      fs.appendFile(DATA_FILE, JSON.stringify(rec) + '\n', e => e && console.error('Loi ghi file:', e));
+      // Ghi đồng bộ (vài trăm byte) để không chen ngang lúc archive.rotate() đang cắt data.jsonl
+      try { archive.append(rec); } catch (e) { console.error('Loi ghi file:', e.message); }
       console.log(rec.received_at, rec.event, rec.level, `H=${rec.h_nuoc_cm}cm Q=${rec.flow_lpm}L/p W=${rec.soil_pct}%` +
         (rec.flash_level && rec.flash_level !== 'normal' ? ` LU QUET=${rec.flash_level}` : ''));
       sendJson(res, 200, { ok: true });
@@ -211,6 +262,22 @@ const server = http.createServer((req, res) => {
         else sendJson(res, 502, { enabled: true, error: 'Khong lay duoc thoi tiet' });
       });
     return;
+  }
+
+  // Mô phỏng 5 ngày tới theo dự báo mưa: từng mốc 3 giờ (steps) và tóm tắt theo ngày (days)
+  if (req.method === 'GET' && url.pathname === '/api/outlook') {
+    if (!weatherCfg) return sendJson(res, 200, { enabled: false });
+    getWeather().catch(() => null).then(() => {
+      try {
+        const o = getOutlook();
+        sendJson(res, o ? 200 : 502, o ? { enabled: true, ...o } : { enabled: true, error: 'Chua lay duoc du bao thoi tiet' });
+      } catch (e) { console.error('Loi mo phong:', e.message); sendJson(res, 500, { error: 'Loi mo phong' }); }
+    });
+    return;
+  }
+  if (req.method === 'GET' && url.pathname === '/outlook-client.js') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return fs.createReadStream(path.join(__dirname, 'outlook-client.js')).pipe(res);
   }
 
   // Tóm tắt 7 ngày gần nhất

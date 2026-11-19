@@ -37,12 +37,14 @@ Mở file `firmware/firmware.ino`. Arduino IDE sẽ mở mọi file `.h` / `.cpp
 
 Thư mục chứa code phải tên là `firmware`, trùng với tên file `firmware.ino`. Nếu khác tên, Arduino IDE sẽ đòi tạo thư mục mới.
 
-### 1.3. Sửa cấu hình trong `config.h`
+### 1.3. Sửa cấu hình trong `config.h` và `secrets.h`
+
+WiFi và địa chỉ server nằm riêng trong `firmware/secrets.h` để mật khẩu WiFi không bị đưa lên git (file này có trong `.gitignore`). Lần đầu: chép `firmware/secrets.example.h` thành `firmware/secrets.h` rồi điền giá trị thật.
 
 | Hằng số | Ý nghĩa |
 | --- | --- |
-| `WIFI_SSID`, `WIFI_PASS` | Tên và mật khẩu WiFi (ESP32 chỉ bắt được WiFi 2.4 GHz) |
-| `SERVER_URL` | Địa chỉ web server nhận dữ liệu, ví dụ `http://192.168.1.100:3000/flood` |
+| `WIFI_SSID`, `WIFI_PASS` (`secrets.h`) | Tên và mật khẩu WiFi (ESP32 chỉ bắt được WiFi 2.4 GHz) |
+| `SERVER_URL` (`secrets.h`) | Địa chỉ web server nhận dữ liệu, ví dụ `http://192.168.1.100:3000/flood` |
 | `H_TRAM_CM` | Chiều cao từ cảm biến HC-SR04 xuống đáy (mốc chuẩn), đo bằng thước |
 | `TEMP_C` | Nhiệt độ môi trường, dùng để bù tốc độ âm thanh |
 | `OFFSET_CM` | Độ lệch cố định của HC-SR04 sau khi so với thước |
@@ -150,7 +152,7 @@ Phải chia 2 vì âm thanh đi tới mặt nước rồi mới quay về.
 
 Ví dụ với `T = 30°C`: `v = 349.48 m/s = 0.034948 cm/µs`. Nếu `t = 1408 µs` thì `D = 1408 × 0.034948 / 2 ≈ 24.6 cm`.
 
-Mỗi lần đo chờ echo tối đa 30 ms. Mất echo thì code thử lại, tối đa 3 lần; nếu vẫn không được thì chu kỳ đó không có mẫu mới.
+Mỗi chu kỳ đo **5 lần** (cách nhau 20 ms, mỗi lần chờ echo tối đa 30 ms), bỏ các lần mất echo hoặc ngoài tầm đo (dưới 2 cm, hoặc xa hơn đáy hộp quá 5 cm), rồi lấy **trung vị**. Trung vị loại được gai nhiễu một lần (tay hay vật lạ thoáng qua trước cảm biến, tiếng vọng dội thành hộp) mà trung bình động ở bước sau vẫn bị kéo theo. Có ít hơn 3 lần đo hợp lệ thì chu kỳ đó không có mẫu mới.
 
 ### 3.2. Lọc trung bình động (`water_level.cpp`)
 
@@ -263,7 +265,7 @@ Các đường dẫn server có:
 | `GET /api/day?date=YYYY-MM-DD` | Xem lại một ngày: `last` là bản tin cuối ngày (hoặc `null` nếu không có dữ liệu) và `points` là mực nước trung bình mỗi 2 phút trong ngày |
 | `GET /api/forecast` | Dự báo mực nước, lưu lượng, độ ẩm đất, ví dụ `{"horizons_min":[5,10],"h_cm":[5.8,7.7],"flow_lpm":[8.1,12.0],"soil_pct":[73.0,75.0]}`. Cả ba là `null` khi chưa có model hoặc chưa đủ 5 phút dữ liệu liên tục |
 
-Server giữ 2000 bản tin gần nhất trong bộ nhớ (dùng cho biểu đồ và dự báo), còn `data.jsonl` thì lưu tất cả và được nạp lại khi khởi động. Bảng "1 tuần qua" tính trên toàn bộ `data.jsonl`: độ ẩm, mực nước và lưu lượng trung bình lấy từ các bản tin định kỳ trong ngày (theo giờ của máy chạy server); tổng lưu lượng là lượng nước chảy qua trong ngày, cộng các phần tăng của `total_l` (trạm reset thì `total_l` về 0 và được tính lại từ đầu). Hai ngưỡng `YELLOW_CM` / `RED_CM` ở đầu đoạn script trong `index.html` phải khớp với `config.h`.
+Server giữ bản tin 7 ngày gần nhất trong bộ nhớ (dùng cho biểu đồ và dự báo). `data.jsonl` giữ 14 ngày; bản tin cũ hơn được tự chuyển sang `web/data-archive/YYYY-MM.jsonl.gz` (nén theo tháng, không xoá gì) lúc bật server và 03:00 hằng ngày, chạy bằng tay: `node archive.js`. Trợ lý AI vẫn tra cứu được cả dữ liệu trong kho lưu trữ. Bảng "1 tuần qua" tính trên toàn bộ `data.jsonl`: độ ẩm, mực nước và lưu lượng trung bình lấy từ các bản tin định kỳ trong ngày (theo giờ của máy chạy server); tổng lưu lượng là lượng nước chảy qua trong ngày, cộng các phần tăng của `total_l` (trạm reset thì `total_l` về 0 và được tính lại từ đầu). Hai ngưỡng `YELLOW_CM` / `RED_CM` ở đầu đoạn script trong `index.html` phải khớp với `config.h`.
 
 ### 4.1. Request ESP32 gửi
 
@@ -413,3 +415,68 @@ Sai số tuyệt đối trung bình khi thử trên phần dữ liệu kiểm tr
 - Fine-tune cần ít nhất 100 mẫu, tức khoảng 25 phút dữ liệu liên tục. Muốn mô hình học được lúc nước dâng thì trong dữ liệu phải có những lần nước dâng thật, ví dụ đổ nước vào bể với nhiều tốc độ khác nhau.
 - Trạm chưa đo mưa. Thêm cảm biến mưa hoặc lấy lượng mưa từ API thời tiết sẽ cho mô hình biết trước nước sắp dâng.
 - Mô hình tuyến tính đủ cho một bể nước đơn giản. Nếu sai số trên dữ liệu thật vẫn lớn thì có thể thử mạng nơ-ron nhỏ (MLP) hoặc LightGBM với cùng bộ đặc trưng.
+
+## 6. Mô phỏng 5 ngày tới theo dự báo mưa
+
+Trang **Thời tiết** có bảng và biểu đồ "Mô phỏng 5 ngày tới". Server lấy dự báo 5 ngày của OpenWeatherMap (mỗi 3 giờ một mốc), xuất phát từ số đo mới nhất của trạm rồi tính lần lượt từng mốc bằng mô hình cân bằng nước (`web/outlook.js`):
+
+- Mưa thấm vào đất làm độ ẩm đất tăng; đất càng ướt thì thấm càng ít, phần còn lại chảy tràn.
+- Nước chảy tràn làm mực nước dâng và tạo lưu lượng; hết mưa thì cả hai rút dần.
+- Nắng, khô, có gió thì đất bốc hơi và khô dần.
+- Mức cảnh báo so với ngưỡng trong `config.h`, kể cả nguy cơ lũ quét (lưu lượng và độ ẩm đất cùng cao).
+
+Trạm là mô hình đặt trong nhà nên đây là **kịch bản "nếu mưa như dự báo đổ vào mô hình"**, không phải số đo. Các hệ số mặc định chọn cho hộp cao 10 cm (mưa 50 mm trên nền đất ướt đưa mực nước lên gần mức đỏ); muốn chỉnh thì thêm mục `"outlook"` vào `web/settings.json`, xem `web/settings.example.json`. API: `GET /api/outlook`.
+
+## 7. Trợ lý AI (gắn API key Gemini)
+
+Trang **Trợ lý AI** cho phép hỏi đáp về số liệu trạm. Mỗi câu hỏi được server gửi kèm số đo mới nhất, diễn biến 30 phút, dự báo 5/10 phút, 7 ngày qua, nhật ký cảnh báo, thời tiết và mô phỏng 5 ngày tới.
+
+1. Lấy key tại [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+2. Mở dashboard **trên máy chạy server**, vào **Cài đặt AI**, chọn **Google Gemini**, dán key, bấm **Kiểm tra kết nối**, chọn model rồi **Lưu**.
+
+Key lưu trong `web/settings.json` (không đưa lên git) và không bao giờ gửi xuống trình duyệt. Máy khác trong mạng LAN chỉ sửa được cấu hình khi có `"adminPassword"` trong settings.json. Cũng dùng được Claude, OpenAI, Groq, OpenRouter, Ollama hoặc API tương thích OpenAI. Mỗi máy hỏi tối đa 20 câu / 10 phút để tránh tốn tiền API.
+
+### 7.1. System instruction và JSON schema
+
+- **System instruction** (chỉ dẫn hệ thống) mặc định nằm trong `web/ai.js` (`DEFAULT_SYSTEM_PROMPT`): giải thích từng phần số liệu, mức cảnh báo, cách trả lời. Sửa được ở trang **Cài đặt AI** (lưu vào `settings.json` → `llm.systemPrompt`), có nút khôi phục mặc định.
+- **`web/schemas/station-data.schema.json`**: mô tả số liệu trạm gửi kèm mỗi câu hỏi (thẻ `<du_lieu_tram>`). Server kiểm tra trước khi gửi; sai thì ghi cảnh báo ra console. Xem số liệu đúng như gửi cho AI: `GET /api/ai/snapshot`.
+- **`web/schemas/risk-assessment.schema.json`**: kết quả của nút **Đánh giá nguy cơ** (trang Tổng quan). AI bị buộc trả JSON đúng schema (Gemini/OpenAI: `response_format`, Claude: `output_config.format`), server kiểm tra lại bằng `web/schema-check.js` rồi dashboard hiển thị thành thẻ. API: `POST /api/ai/assess` (đánh giá mới), `GET /api/ai/assess` (kết quả gần nhất).
+
+### 7.2. Trợ lý AI tự tra cứu dữ liệu (function calling)
+
+Ngoài số liệu gửi kèm, trợ lý có 5 công cụ chỉ đọc (`web/ai-tools.js`) và tự quyết định gọi khi cần: `lay_ban_tin` (bản tin trong một khoảng thời gian, khoảng dài được gộp tối đa 200 điểm), `thong_ke` (min / max / trung bình, tổng lít, tỉ lệ thời gian theo mức, mất kết nối), `dot_canh_bao`, `kiem_tra_cam_bien`, `mo_phong_5_ngay`. Đọc được cả dữ liệu cũ trong `data-archive/`, mỗi lần tối đa 31 ngày, mỗi câu hỏi tối đa 6 vòng tra cứu. Ví dụ hỏi được: "Lúc 2 giờ chiều 14/11 lưu lượng bao nhiêu?", "So sánh lưu lượng ngày 14/11 với 17/11". Trên giao diện, các lần tra cứu hiện thành nhãn 🔎 phía trên câu trả lời.
+
+## 8. Phát hiện cảm biến bất thường
+
+`web/anomaly.js` tự kiểm tra số liệu bằng quy tắc (không tốn AI, không sửa dữ liệu gốc):
+
+| Dấu hiệu | Cảm biến | Thường do |
+| --- | --- | --- |
+| Mực nước nhảy > 2 cm trong vài giây rồi về lại trong 30 s | HC-SR04 | Tay / vật lạ trước cảm biến, tiếng vọng |
+| `d_loc_cm` lớn hơn chiều cao lắp + 1 cm hoặc dưới 2 cm | HC-SR04 | Lệch góc, mất echo, `H_TRAM_CM` sai |
+| Lưu lượng vượt ngưỡng vàng ≤ 15 s, cả đợt < 3 L | YF-S201 | Đổ thử một ca nước, thổi vào cảm biến, bọt khí |
+| Lưu lượng từ 0 lên > 30 L/phút rồi về 0 ngay | YF-S201 | Nhiễu xung trên dây tín hiệu |
+| Lưu lượng cao mà `total_l` tăng chưa tới 30 % lượng tính ra | YF-S201 | Nhiễu xung, `FLOW_K` sai |
+| Độ ẩm đứng yên ở 0 % hoặc 100 % quá 30 phút | LM393 | Đứt dây AO, sai chân ADC, `ADC_KHO` / `ADC_UOT` chưa hiệu chuẩn |
+| Độ ẩm đổi > 30 % trong vài giây | LM393 | Tiếp xúc chập chờn |
+| Mực nước ở mức đỏ mà không có dòng chảy | Đối chiếu | Đổ nước thẳng vào hộp, hoặc HC-SR04 đo nhầm |
+
+Kết quả hiện ở trang **Tình trạng trạm** (thẻ Cảm biến, có nút **AI giải thích** gợi ý cách kiểm tra phần cứng), cột **Cảm biến** trong Nhật ký cảnh báo ("Nghi do cảm biến"), trong email cảnh báo / báo cáo ngày và trong số liệu gửi cho trợ lý AI. API: `GET /api/ai/sensors?hours=24`.
+
+## 9. Thông báo email
+
+Server gửi email qua Gmail (hoặc SMTP bất kỳ) bằng `web/mailer.js`, không cần `npm install`. Cấu hình trên trang **Cài đặt** → Thông báo email: email gửi, **Mật khẩu ứng dụng** Gmail ([myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), cần bật xác minh 2 bước), người nhận, giờ báo cáo; bấm **Gửi email thử** để kiểm tra.
+
+| Email | Khi nào |
+| --- | --- |
+| Đổi mức cảnh báo | Mỗi lần đổi mức, soạn sau 20 giây để kịp nhận ra gai nhiễu; có đoạn AI giải thích và ghi "nghi do cảm biến" nếu trùng bất thường. Mức nhảy liên tục: tối đa 1 email / 10 phút, lên đỏ luôn gửi ngay |
+| Mất / có lại kết nối | Quá 1 phút không có bản tin |
+| Báo cáo cuối ngày | Giờ cấu hình (mặc định 21:00): số liệu trong ngày, các đợt cảnh báo, cảm biến, mô phỏng ngày mai, nhận xét AI |
+
+## 10. Bảo vệ dashboard
+
+Mặc định ai trong cùng mạng LAN cũng mở được dashboard. Trang **Cài đặt** → Bảo vệ dashboard cho đặt mật khẩu: máy khác phải đăng nhập (phiên 30 ngày) mới xem được dashboard và hỏi AI. Máy chạy server và ESP32 (`POST /flood`) không cần đăng nhập. Mật khẩu lưu dạng băm scrypt trong `settings.json`; đổi mật khẩu thì mọi phiên cũ hết hạn. Các mục cài đặt (API key, email, mật khẩu) chỉ sửa được trên máy chạy server, hoặc từ máy khác khi có `"adminPassword"` trong `settings.json`.
+
+## 11. Chạy server tự động khi bật máy (Windows)
+
+Chạy một lần trong PowerShell: `powershell -ExecutionPolicy Bypass -File web\autostart.ps1 install`. Lệnh tạo tác vụ Task Scheduler "TramDoLu" chạy `node server.js` khi đăng nhập Windows và tự chạy lại nếu bị tắt; nhật ký ghi vào `web/server.log`. Gỡ: `... autostart.ps1 uninstall`; xem trạng thái: `... autostart.ps1 status`.

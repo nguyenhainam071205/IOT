@@ -21,10 +21,10 @@ const int  LED_PIN           = 19;     // module LED: IN -> D19
 const int  BUZZER_PIN        = 18;     // module còi: I/O -> D18
 const bool BUZZER_ACTIVE_LOW = true;   // MH-FMD thường kích mức thấp; nếu còi kêu ngược thì đổi thành false
 
-// ---------------------- WIFI / SERVER (tự điền) ----------------------
-const char* const WIFI_SSID  = "GIAHUNG-305";
-const char* const WIFI_PASS  = "GIAHUNG1368";
-const char* const SERVER_URL = "http://192.168.35.101:3000/flood";
+// ---------------------- WIFI / SERVER ----------------------
+// WIFI_SSID, WIFI_PASS, SERVER_URL nằm trong secrets.h (không đưa lên git).
+// Lần đầu: chép secrets.example.h thành secrets.h rồi điền WiFi và địa chỉ server.
+#include "secrets.h"
 
 // ---------------------- HC-SR04 ----------------------
 const float TEMP_C    = 30.0;   // nhiệt độ môi trường (°C) để bù tốc độ âm thanh
@@ -42,7 +42,7 @@ const float HYST_CM   = 0.5;    // trễ khi hạ mức, tránh nhấp nháy gi�
 const float FLOW_K = 7.5;       // Q (L/phút) = f / 7.5
 
 // ---------------------- ĐỘ ẨM ĐẤT ----------------------
-const int ADC_KHO = 4095;       // ADC khi đất khô (0 %)
+const int ADC_KHO = 2820;       // ADC khi đất khô (0 %) - đã hiệu chuẩn theo cảm biến hiện tại
 const int ADC_UOT = 1500;       // ADC khi đất ướt (100 %), cần hiệu chuẩn lại
 
 // ---------------------- NGƯỠNG CẢNH BÁO ĐỘ ẨM ĐẤT + LƯU LƯỢNG ----------------------

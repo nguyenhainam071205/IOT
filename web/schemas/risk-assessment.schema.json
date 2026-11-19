@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "risk-assessment.schema.json",
+  "title": "Đánh giá nguy cơ lũ",
+  "description": "Kết quả AI trả về cho nút \"Đánh giá nguy cơ\". Gửi cho model qua chế độ structured output (Claude: output_config.format, Gemini/OpenAI: response_format), nên chỉ dùng các từ khoá mà cả hai hỗ trợ: không dùng minimum/maximum/minLength/maxItems, mọi object có additionalProperties: false.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "muc_hien_tai": {
+      "type": "string", "enum": ["normal", "yellow", "red"],
+      "description": "Mức cảnh báo theo số đo mới nhất của trạm"
+    },
+    "muc_24h_toi": {
+      "type": "string", "enum": ["normal", "yellow", "red"],
+      "description": "Mức dự kiến trong 24 giờ tới, kết hợp xu hướng 30 phút, dự báo 10 phút, thời tiết và mô phỏng"
+    },
+    "muc_5_ngay_toi": {
+      "type": "string", "enum": ["normal", "yellow", "red"],
+      "description": "Mức cao nhất trong mô phỏng 5 ngày tới theo dự báo mưa"
+    },
+    "nguy_co_lu_quet": {
+      "type": "boolean",
+      "description": "true nếu hiện tại hoặc trong 24 giờ tới có thể có lưu lượng và độ ẩm đất cùng từ mức vàng trở lên"
+    },
+    "tom_tat": {
+      "type": "string",
+      "description": "Một đến hai câu tóm tắt tình hình, có số liệu cụ thể"
+    },
+    "ly_do": {
+      "type": "array", "items": { "type": "string" },
+      "description": "Các căn cứ chính, mỗi mục một câu ngắn, tối đa 5 mục"
+    },
+    "ngay_dang_chu_y": {
+      "type": "array",
+      "description": "Những ngày trong mô phỏng ở mức vàng/đỏ hoặc có mưa lớn; có thể rỗng",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ngay": { "type": "string", "description": "Ngày dạng YYYY-MM-DD" },
+          "muc": { "type": "string", "enum": ["normal", "yellow", "red"] },
+          "ghi_chu": { "type": "string", "description": "Lý do cần chú ý, ví dụ lượng mưa và đại lượng vượt ngưỡng" }
+        },
+        "required": ["ngay", "muc", "ghi_chu"]
+      }
+    },
+    "khuyen_nghi": {
+      "type": "array", "items": { "type": "string" },
+      "description": "Việc người vận hành mô hình nên làm, mỗi mục một câu ngắn, tối đa 5 mục"
+    },
+    "do_tin_cay": {
+      "type": "string", "enum": ["thap", "vua", "cao"],
+      "description": "thap khi số liệu cũ, thiếu hoặc chỉ dựa vào mô phỏng"
+    },
+    "ghi_chu_du_lieu": {
+      "type": "string",
+      "description": "Vấn đề về số liệu (mất kết nối, số liệu cũ, thiếu dự báo...); chuỗi rỗng nếu không có"
+    }
+  },
+  "required": ["muc_hien_tai", "muc_24h_toi", "muc_5_ngay_toi", "nguy_co_lu_quet", "tom_tat", "ly_do", "ngay_dang_chu_y", "khuyen_nghi", "do_tin_cay", "ghi_chu_du_lieu"]
+}

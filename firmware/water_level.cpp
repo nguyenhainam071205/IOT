@@ -29,14 +29,31 @@ static float readOnce() {
   return duration * speed / 2.0;
 }
 
-// Lấy một mẫu D_n cho chu kỳ này: thử tối đa 3 lần nếu mất echo
+// Lấy một mẫu D_n cho chu kỳ này: đo 5 lần, bỏ các lần mất echo hoặc ngoài tầm đo của HC-SR04
+// (dưới 2 cm hoặc xa hơn đáy hộp quá 5 cm), rồi lấy TRUNG VỊ. Trung vị loại được gai nhiễu một lần
+// (tay hay vật lạ thoáng qua trước cảm biến, echo dội) mà trung bình động phía sau vẫn bị kéo theo.
+// Cần ít nhất 3 lần đo hợp lệ, nếu không trả -1 (giữ D_loc cũ). Tốn tối đa khoảng 5 x 50 ms.
+static const int   N_MEDIAN  = 5;
+static const float D_MIN_CM  = 2.0;
 static float readSample() {
-  for (int i = 0; i < 3; i++) {
+  float v[N_MEDIAN];
+  int n = 0;
+  for (int i = 0; i < N_MEDIAN; i++) {
     float d = readOnce();
-    if (d > 0) return d + OFFSET_CM;
-    delay(30);
+    if (d > 0) {
+      d += OFFSET_CM;
+      if (d >= D_MIN_CM && d <= H_TRAM_CM + 5.0) v[n++] = d;
+    }
+    if (i < N_MEDIAN - 1) delay(20);   // chờ tiếng vọng lần trước tắt hẳn
   }
-  return -1;
+  if (n < 3) return -1;
+  for (int i = 1; i < n; i++) {        // sắp xếp chèn, n <= 5
+    float x = v[i];
+    int j = i - 1;
+    while (j >= 0 && v[j] > x) { v[j + 1] = v[j]; j--; }
+    v[j + 1] = x;
+  }
+  return (n % 2) ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2.0;
 }
 
 // ---------------------- BỘ LỌC TRUNG BÌNH ĐỘNG ----------------------

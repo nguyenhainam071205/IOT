@@ -1,5 +1,7 @@
 # Dữ liệu do server ghi khi chạy và dữ liệu giả lập (tạo lại bằng: cd web && node generate-data.js)
 web/data.jsonl
+web/data-archive/
+web/data.jsonl.tmp
 web/synthetic.jsonl
 web/generate-data.js
 web/demo.js
@@ -16,3 +18,12 @@ desktop.ini
 
 # Mô tả ví dụ Blink của Arduino, không thuộc dự án
 Blink.txt
+
+# Cấu hình Telegram / API key của server, mỗi máy tự tạo từ settings.example.json
+web/settings.json
+
+# Mật khẩu WiFi và địa chỉ server của ESP32, mỗi máy tự tạo từ firmware/secrets.example.h
+firmware/secrets.h
+
+# Nhật ký server khi chạy tự động (web/autostart.ps1)
+web/server.log

@@ -1,0 +1,33 @@
+{
+  "telegram": { "botToken": "123456:ABC-token-lay-tu-BotFather", "chatId": "id-chat-nhan-canh-bao" },
+  "apiKey": "",
+  "adminPassword": "",
+  "llm": {
+    "provider": "gemini",
+    "profiles": {
+      "gemini": { "apiKey": "dan-key-tu-aistudio.google.com/apikey", "model": "gemini-3.5-flash-lite" }
+    }
+  },
+  "email": {
+    "host": "smtp.gmail.com",
+    "port": 465,
+    "user": "ten.ban@gmail.com",
+    "pass": "mat khau ung dung 16 ky tu",
+    "to": ["nguoi.nhan@gmail.com"],
+    "alerts": true,
+    "offline": true,
+    "daily": true,
+    "dailyAt": "21:00",
+    "useAi": true
+  },
+  "outlook": {
+    "infil_pct_per_mm": 2.0,
+    "dry_pct_per_mm": 2.0,
+    "et_factor": 0.012,
+    "runoff_min": 0.1,
+    "h_cm_per_mm": 0.3,
+    "h_recession_h": 12,
+    "q_lpm_per_mmh": 3.0,
+    "q_recession_h": 3
+  }
+}
