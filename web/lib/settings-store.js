@@ -1,10 +1,9 @@
 // Dùng chung cho ai.js và notify-email.js: đọc / ghi settings.json, quyền quản trị, đọc body JSON.
 // settings.json không đưa lên git; mỗi máy tự tạo (xem settings.example.json).
 const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 
-const SETTINGS_FILE = path.join(__dirname, 'settings.json');
+const { SETTINGS_FILE } = require('./paths');
 
 function readSettings() {
   try { return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {}; } catch { return {}; }

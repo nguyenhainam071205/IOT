@@ -3,10 +3,10 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { HORIZONS_S, forecastLatest, isCompatible } = require('./forecast');
+const { HORIZONS_S, forecastLatest, isCompatible } = require('./lib/forecast');
 
 const PORT = Number(process.env.PORT) || 3000;
-const DATA_FILE = path.join(__dirname, 'data.jsonl');   // mỗi dòng một bản tin
+const { DATA_FILE, MODEL_FILE, WEATHER_FILE, PUBLIC_DIR } = require('./lib/paths');   // xem lib/paths.js
 const MAX_HISTORY = 2000;                               // số bản tin tối đa /api/history trả về
 const KEEP_DAYS = 7;                                    // giữ 7 ngày gần nhất trong bộ nhớ cho bảng theo ngày
 const LEVELS = ['normal', 'yellow', 'red'];
@@ -43,7 +43,7 @@ function addDaily(rec) {
 const keepFrom = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.setDate(d.getDate() - (KEEP_DAYS - 1)); };
 
 // Lưu trữ (archive.js): bản tin cũ hơn 14 ngày chuyển sang data-archive/*.jsonl.gz, lúc bật server và 03:00 hằng ngày
-const archive = require('./archive');
+const archive = require('./lib/archive');
 try { archive.rotate(); } catch (e) { console.error('Loi luu tru data.jsonl:', e.message); }
 setInterval(() => {
   const d = new Date();
@@ -85,16 +85,14 @@ function daySummaries() {
   }));
 }
 
-// Mô hình dự báo mực nước, lưu lượng, độ ẩm đất (tạo bằng train.js). Không có file thì dashboard chỉ không hiện dự báo.
-const MODEL_FILE = path.join(__dirname, 'model.json');
+// Mô hình dự báo mực nước, lưu lượng, độ ẩm đất (tạo bằng scripts/train.js). Không có file thì dashboard chỉ không hiện dự báo.
 let model = null;
 try { model = JSON.parse(fs.readFileSync(MODEL_FILE, 'utf8')); }
-catch { console.log('Chua co model.json, tat du bao. Chay: node generate-data.js && node train.js'); }
+catch { console.log('Chua co model.json, tat du bao. Chay: node scripts/train.js'); }
 
-// Thời tiết từ OpenWeatherMap. API key để trong weather.json (không đưa lên git):
+// Thời tiết từ OpenWeatherMap. API key để trong data/weather.json (không đưa lên git):
 //   { "apiKey": "...", "city": "Hanoi,VN" }
 // Không có file thì dashboard ẩn phần thời tiết.
-const WEATHER_FILE = path.join(__dirname, 'weather.json');
 const WEATHER_TTL_MS = 10 * 60 * 1000;   // gọi API tối đa 10 phút/lần, dashboard hỏi mỗi phút
 let weatherCfg = null;
 try { weatherCfg = JSON.parse(fs.readFileSync(WEATHER_FILE, 'utf8')); }
@@ -148,14 +146,14 @@ function sendJson(res, code, obj) {
 }
 
 // Tính năng bổ sung (extras.js): thêm API mới, Telegram, sai số dự báo. Không thay đổi các đường dẫn cũ.
-const extras = require('./extras')({ getHistory: () => history, getModel: () => model, forecastLatest, HORIZONS_S, sendJson });
+const extras = require('./lib/extras')({ getHistory: () => history, getModel: () => model, forecastLatest, HORIZONS_S, sendJson });
 
 // Mô phỏng 5 ngày tới theo dự báo mưa (outlook.js); null khi chưa bật thời tiết hoặc chưa lấy được
-const outlook = require('./outlook');
-const { readThresholds } = require('./extras');
+const outlook = require('./lib/outlook');
+const { readThresholds } = require('./lib/extras');
 
 // Phát hiện cảm biến bất thường (anomaly.js): gắn vào nhật ký cảnh báo để đánh dấu cảnh báo có thể là giả
-const anomaly = require('./anomaly');
+const anomaly = require('./lib/anomaly');
 const getAnomalies = () => anomaly.detectCached(history, readThresholds());
 extras.setSuspect((s, e) => anomaly.overlapping(getAnomalies(), s, e).map(a => a.label));
 function getOutlook() {
@@ -164,19 +162,19 @@ function getOutlook() {
   return { city: w.city, weather_updated: w.updated, ...outlook.simulate(w.all, history[history.length - 1] || null, readThresholds()) };
 }
 
-// Trợ lý AI (ai.js): gắn API key của mô hình ngôn ngữ để hỏi đáp về dữ liệu trạm. Cấu hình trong settings.json.
-const ai = require('./ai')({
+// Trợ lý AI (ai.js): gắn API key của mô hình ngôn ngữ để hỏi đáp về dữ liệu trạm. Cấu hình trong data/settings.json.
+const ai = require('./lib/ai')({
   getHistory: () => history, getModel: () => model, forecastLatest, HORIZONS_S, daySummaries,
   getWeather: () => weatherCache.data, getOutlook, getAnomalies, extras, readThresholds, sendJson,
 });
 
-// Thông báo email (notify-email.js): đổi mức cảnh báo, mất kết nối, báo cáo cuối ngày. Cấu hình trong settings.json → "email".
-const email = require('./notify-email')({
+// Thông báo email (notify-email.js): đổi mức cảnh báo, mất kết nối, báo cáo cuối ngày. Cấu hình trong data/settings.json → "email".
+const email = require('./lib/notify-email')({
   getHistory: () => history, readThresholds, getOutlook, getAnomalies, daySummaries, extras, ai, sendJson, port: PORT,
 });
 
 // Bảo vệ dashboard bằng mật khẩu (auth.js), mặc định tắt; bật trên trang Cài đặt
-const auth = require('./auth')({ sendJson });
+const auth = require('./lib/auth')({ sendJson });
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -275,11 +273,6 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (req.method === 'GET' && url.pathname === '/outlook-client.js') {
-    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
-    return fs.createReadStream(path.join(__dirname, 'outlook-client.js')).pipe(res);
-  }
-
   // Tóm tắt 7 ngày gần nhất
   if (req.method === 'GET' && url.pathname === '/api/days') {
     return sendJson(res, 200, daySummaries());
@@ -292,13 +285,37 @@ const server = http.createServer((req, res) => {
     return sendJson(res, 200, history.filter(r => dayKey(Date.parse(r.received_at)) === date));
   }
 
-  if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return fs.createReadStream(path.join(__dirname, 'index.html')).pipe(res);
-  }
+  if ((req.method === 'GET' || req.method === 'HEAD') && serveStatic(req, res, url.pathname)) return;
 
   sendJson(res, 404, { error: 'khong tim thay' });
 });
+
+// File tĩnh trong public/ (dashboard, script trình duyệt, logo, icon, three.js). Chỉ đọc được file nằm trong public/.
+const STATIC_TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+};
+const STATIC_ALIAS = { '/': '/index.html', '/favicon.ico': '/logo.svg', '/apple-touch-icon.png': '/icons/apple-touch-icon.png' };
+function serveStatic(req, res, pathname) {
+  let rel;
+  try { rel = decodeURIComponent(STATIC_ALIAS[pathname] || pathname); } catch { return false; }
+  const file = path.resolve(PUBLIC_DIR, '.' + rel);
+  const type = STATIC_TYPES[path.extname(file).toLowerCase()];
+  if (!type || !file.startsWith(PUBLIC_DIR + path.sep) || rel.includes('\0')) return false;
+  let st;
+  try { st = fs.statSync(file); } catch { return false; }
+  if (!st.isFile()) return false;
+  // three.js trong vendor/ ít đổi nên cho trình duyệt giữ 7 ngày. File khác (kể cả logo, icon) luôn hỏi lại:
+  // chưa đổi thì trả 304 rỗng (nhanh), vừa sửa thì trình duyệt thấy bản mới ngay mà không cần xoá bộ nhớ đệm.
+  const cache = rel.startsWith('/vendor/') ? 'public, max-age=604800' : 'no-cache';
+  const etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+  if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': cache }); res.end(); return true; }
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Cache-Control': cache, ETag: etag });
+  if (req.method === 'HEAD') { res.end(); return true; }
+  fs.createReadStream(file).pipe(res);
+  return true;
+}
 
 // Lắng nghe 0.0.0.0 để ESP32 trong mạng LAN gửi tới được
 server.listen(PORT, '0.0.0.0', () => {

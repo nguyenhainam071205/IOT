@@ -1,13 +1,13 @@
 # Cho web server trạm đo lũ tự chạy khi đăng nhập Windows (Task Scheduler), chạy ẩn, tự chạy lại nếu bị tắt.
-#   powershell -ExecutionPolicy Bypass -File web\autostart.ps1 install     cài và chạy ngay
-#   powershell -ExecutionPolicy Bypass -File web\autostart.ps1 uninstall   dừng và gỡ
-#   powershell -ExecutionPolicy Bypass -File web\autostart.ps1 status      xem trạng thái
-# Nhật ký server ghi vào web\server.log
+#   powershell -ExecutionPolicy Bypass -File web\scripts\autostart.ps1 install     cài và chạy ngay
+#   powershell -ExecutionPolicy Bypass -File web\scripts\autostart.ps1 uninstall   dừng và gỡ
+#   powershell -ExecutionPolicy Bypass -File web\scripts\autostart.ps1 status      xem trạng thái
+# Nhật ký server ghi vào web\data\server.log
 param([ValidateSet('install', 'uninstall', 'status')][string]$Action = 'status')
 
 $TaskName = 'TramDoLu'
-$WebDir = $PSScriptRoot
-$Log = Join-Path $WebDir 'server.log'
+$WebDir = Split-Path $PSScriptRoot -Parent   # thư mục web/ (script nằm trong web/scripts/)
+$Log = Join-Path $WebDir 'data\server.log'
 
 function Stop-Server {
     # Chỉ dừng tiến trình node đang chạy server.js của thư mục này
@@ -22,7 +22,7 @@ function Stop-Server {
 switch ($Action) {
     'install' {
         Get-Command node -ErrorAction Stop | Out-Null   # báo lỗi sớm nếu chưa cài Node.js
-        $runner = Join-Path $WebDir 'run-server.cmd'      # cmd ghi nhật ký UTF-8; chạy qua powershell ẩn để không hiện cửa sổ
+        $runner = Join-Path $PSScriptRoot 'run-server.cmd'      # cmd ghi nhật ký UTF-8; chạy qua powershell ẩn để không hiện cửa sổ
         $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -Command `"& '$runner'`""
         $trg = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
         $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `

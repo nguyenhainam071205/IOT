@@ -1,14 +1,14 @@
 // Huấn luyện mô hình dự báo mực nước, lưu lượng, độ ẩm đất; ghi ra model.json cho server.js dùng.
-//   node train.js                        pre-train từ đầu trên synthetic.jsonl
-//   node train.js --finetune data.jsonl  fine-tune model.json hiện có trên dữ liệu trạm thật
+//   node scripts/train.js                        pre-train từ đầu trên data/synthetic.jsonl
+//   node scripts/train.js --finetune data.jsonl  fine-tune model.json trên dữ liệu trạm thật (file trong data/)
 // Chia dữ liệu theo thời gian: 80% đầu để train, 20% cuối để kiểm tra.
 const fs = require('fs');
 const path = require('path');
-const fc = require('./forecast');
+const fc = require('../lib/forecast');
+const { MODEL_FILE, DATA_DIR } = require('../lib/paths');
 
-const MODEL_FILE = path.join(__dirname, 'model.json');
 const finetune = process.argv[2] === '--finetune';
-const dataFile = path.resolve(__dirname, finetune ? (process.argv[3] || 'data.jsonl') : 'synthetic.jsonl');
+const dataFile = path.resolve(DATA_DIR, finetune ? (process.argv[3] || 'data.jsonl') : 'synthetic.jsonl');
 
 if (!fs.existsSync(dataFile)) {
   console.error(`Khong tim thay ${dataFile}` + (finetune ? '' : '. Chay "node generate-data.js" truoc.'));

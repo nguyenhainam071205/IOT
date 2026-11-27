@@ -3,15 +3,17 @@
 (() => {
   'use strict';
   const CHAT_KEY = 'aiChat2', PASS_KEY = 'aiAdmin';
-  const QUICK = [
-    'Tóm tắt tình hình trạm lúc này',
-    'Có nguy cơ lũ quét không?',
-    'Phân tích dữ liệu 7 ngày qua',
-    'Dự báo 10 phút tới có đáng tin không?',
-    'Trạm có hoạt động ổn định không?',
-    'Các cảnh báo gần đây có phải do cảm biến nhiễu không?',
-    'So sánh lưu lượng hôm qua với hôm kia',
-  ];
+  // Câu hỏi gợi ý theo trang đang xem (khung trợ lý nổi ở góc phải dùng chung cho mọi trang)
+  const QUICK_BY_VIEW = {
+    overview: ['Tóm tắt tình hình trạm lúc này', 'Có nguy cơ lũ quét không?', 'Dự báo 10 phút tới có đáng tin không?'],
+    weather: ['Mưa 5 ngày tới ảnh hưởng thế nào?', 'Ngày nào trong tuần có nguy cơ cao nhất?', 'Độ ẩm đất sẽ thay đổi ra sao?'],
+    events: ['Tóm tắt các đợt cảnh báo tuần này', 'Các cảnh báo gần đây có phải do cảm biến nhiễu không?', 'Đợt cảnh báo nào kéo dài nhất?'],
+    data: ['Phân tích dữ liệu 7 ngày qua', 'So sánh lưu lượng hôm qua với hôm kia', 'Ngày nào mực nước cao nhất?'],
+    station: ['Trạm có hoạt động ổn định không?', 'Cảm biến nào có dấu hiệu bất thường?', 'ESP32 có khởi động lại không?'],
+    settings: ['Bạn dùng số liệu nào để trả lời?', 'Tóm tắt tình hình trạm lúc này', 'Có nguy cơ lũ quét không?'],
+  };
+  const currentView = () => { const v = document.querySelector('.view:not([hidden])'); return v ? v.dataset.view : 'overview'; };
+  const quickList = () => QUICK_BY_VIEW[currentView()] || QUICK_BY_VIEW.overview;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const store = {
     get(k, area = localStorage) { try { return area.getItem(k); } catch { return null; } },
@@ -85,16 +87,21 @@
   function renderChat() {
     $('aiLog').innerHTML = '';
     if (!turns.length) {
-      $('aiLog').innerHTML = `<div class="ai-hello"><b>Hỏi gì về trạm đo lũ cũng được.</b>
-        Mỗi câu hỏi tự gửi kèm số liệu mới nhất (mực nước, lưu lượng, độ ẩm đất, dự báo, thời tiết, tình trạng cảm biến). Khi cần chi tiết hơn, AI tự tra cứu toàn bộ dữ liệu đã lưu, ví dụ: "Lúc 3 giờ sáng ngày 15/11 mực nước bao nhiêu?"</div>`;
+      $('aiLog').innerHTML = `<div class="ai-hello"><b>Xin chào! Mình là trợ lý của trạm đo lũ.</b>
+        Mỗi câu hỏi tự gửi kèm số liệu mới nhất: mực nước, lưu lượng, độ ẩm đất, dự báo, thời tiết và tình trạng cảm biến. Mình cũng tra được dữ liệu cũ, ví dụ "Lúc 3 giờ sáng ngày 15/11 mực nước bao nhiêu?"</div>`;
     }
     for (const t of turns) {
       bubble('user', esc(t.q));
       addCopy(bubble('assistant', toolsHtml(t.tools) + md(t.a)), t.a);
     }
-    $('aiChips').innerHTML = QUICK.map(q => `<button type="button" class="ai-chip">${esc(q)}</button>`).join('');
+    renderChips();
     scrollLog();
   }
+  function renderChips() {
+    $('aiChips').innerHTML = quickList().map(q => `<button type="button" class="ai-chip"${busy ? ' disabled' : ''}>${esc(q)}</button>`).join('');
+  }
+  // Khung trợ lý nổi gọi khi mở hoặc khi đổi trang: làm mới gợi ý và cuộn xuống tin mới nhất
+  window.aiWidget = { refresh() { renderChips(); scrollLog(); }, focus() { if (!$('aiInput').disabled) $('aiInput').focus(); } };
 
   function setBusy(on) {
     $('aiSend').textContent = on ? 'Dừng' : 'Gửi';
@@ -162,6 +169,7 @@
     addCopy(el, text);
     turns.push({ kind: done.kind, msgs: done.messages, q: question, a: text, tools: used });
     saveTurns();
+    document.dispatchEvent(new CustomEvent('ai:answer'));   // khung nổi đang đóng thì hiện chấm báo trên nút
   }
 
   $('aiForm').onsubmit = e => { e.preventDefault(); if (busy) busy.abort(); else ask($('aiInput').value); };
@@ -217,6 +225,11 @@
     $('cfgPromptInfo').style.color = v.length > cfg.maxPrompt ? 'var(--red)' : '';
   }
   $('cfgPrompt').oninput = promptInfo;
+  $('cfgPromptMore').onclick = e => {   // điện thoại: ô system instruction thu gọn sẵn
+    e.preventDefault();
+    const open = $('cfgPrompt').classList.toggle('open');
+    e.currentTarget.textContent = open ? 'Thu gọn' : 'Mở rộng';
+  };
   $('cfgPromptReset').onclick = e => {
     e.preventDefault();
     if (!cfg) return;
@@ -314,7 +327,7 @@
     finally { riskBusy = false; $('aiRiskBtn').disabled = false; $('aiRiskBtn').textContent = 'Đánh giá lại'; }
   }
   $('aiRiskBtn').onclick = runAssess;
-  $('aiGoRisk').onclick = () => { setTimeout(runAssess, 0); };   // link chuyển sang Tổng quan, rồi chạy đánh giá
+  // (Nút "Đánh giá nguy cơ" nằm sẵn trên trang Tổng quan, không còn lối tắt từ trang Trợ lý AI riêng)
 
   async function loadLastRisk() {
     try { const a = await api('/api/ai/assess'); if (a.result) { renderRisk(a); $('aiRiskBtn').textContent = 'Đánh giá lại'; } } catch {}

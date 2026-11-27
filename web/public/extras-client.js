@@ -252,7 +252,7 @@
     let ev;
     try { ev = await getJson('/api/events?limit=30'); } catch { return; }
     $('evCount').textContent = ev.length ? `${ev.length} đợt gần nhất trong 7 ngày` : '';
-    if (!ev.length) { $('events').innerHTML = '<tr><td colspan="6" class="empty" style="padding-left:24px">Chưa có đợt cảnh báo nào trong 7 ngày qua.</td></tr>'; return; }
+    if (!ev.length) { $('events').innerHTML = '<tr><td colspan="6">' + emptyArt('calm', 'Không có đợt cảnh báo nào', 'Không ghi nhận lần vượt ngưỡng nào trong 7 ngày qua.') + '</td></tr>'; return; }
     $('events').innerHTML = ev.map(e => {
       const src = [['water', 'mực nước'], ['flow', 'lưu lượng'], ['soil', 'độ ẩm đất']].filter(([k]) => e[k] !== 'normal').map(([, n]) => n).join(', ') || '–';
       return `<tr><td class="num">${fmtTime(e.start)}</td><td>${tagOf(e.level)}</td>
@@ -265,7 +265,7 @@
   async function loadHealth() {
     let h;
     try { h = await getJson('/api/health'); } catch { return; }
-    if (!h.count) { $('health').innerHTML = '<div class="empty">Chưa có bản tin nào trong 24 giờ qua.</div>'; return; }
+    if (!h.count) { $('health').innerHTML = emptyArt('nodata', 'Chưa có bản tin trong 24 giờ qua', 'Kiểm tra ESP32 đã bật, có WiFi và đúng địa chỉ server.'); return; }
     const row = (label, value, color) => `<div class="kv"><span class="label">${label}</span><b class="num"${color ? ` style="color:${color}"` : ''}>${value}</b></div>`;
     const upColor = h.uptime_pct >= 99 ? 'var(--normal)' : h.uptime_pct >= 90 ? 'var(--yellow)' : 'var(--red)';
     $('health').innerHTML =

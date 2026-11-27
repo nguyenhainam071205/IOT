@@ -10,8 +10,6 @@
 //   GET  /api/ai/schema/risk, /api/ai/schema/station   hai JSON schema (schemas/*.json)
 //   GET  /ai-client.js
 // API key không bao giờ gửi xuống trình duyệt và không ghi ra log.
-const fs = require('fs');
-const path = require('path');
 const ANTHROPIC_VERSION = '2026-10-21';
 const CHAT_TIMEOUT_MS = 3 * 60 * 1000;
 const MAX_BODY = 1536 * 1024;         // lịch sử trò chuyện gửi kèm mỗi câu hỏi (kể cả kết quả tra cứu)
@@ -603,12 +601,9 @@ module.exports = function createAi({ getHistory, getModel, forecastLatest, HORIZ
   // Trả true nếu đã xử lý request
   function handle(req, res, url) {
     const p = url.pathname;
-    if (!p.startsWith('/api/ai/') && p !== '/ai-client.js') return false;
+    if (!p.startsWith('/api/ai/')) return false;
     const run = fn => fn(req, res).catch(e => { console.error('Loi AI:', e.message); if (!res.headersSent) sendJson(res, 500, { error: 'Lỗi máy chủ' }); else res.end(); });
-    if (req.method === 'GET' && p === '/ai-client.js') {
-      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
-      fs.createReadStream(path.join(__dirname, 'ai-client.js')).pipe(res);
-    } else if (req.method === 'GET' && p === '/api/ai/config') sendJson(res, 200, publicConfig(req));
+    if (req.method === 'GET' && p === '/api/ai/config') sendJson(res, 200, publicConfig(req));
     else if (req.method === 'POST' && p === '/api/ai/config') run(saveConfig);
     else if (req.method === 'POST' && p === '/api/ai/models') run(models);
     else if (req.method === 'POST' && p === '/api/ai/chat') run(chat);

@@ -233,7 +233,7 @@ Các mốc này là giá trị đề xuất ban đầu, chưa được hiệu ch
 | VÀNG | Chỉ một trong hai đạt mức đỏ: nước chảy rất mạnh, hoặc đất đã bão hòa |
 | BÌNH THƯỜNG | Còn lại |
 
-**Mức tổng hợp** (`level` trong JSON, hiện ở banner dashboard) là mức cao hơn giữa mực nước và lũ quét. Lưu lượng hoặc độ ẩm chỉ đạt vàng một mình thì chỉ đổi màu thẻ riêng, không đổi banner, để tránh báo động giả khi có mưa rào. Muốn ghép khác thì sửa hàm `flashFloodLevel()` (và `flashOf()` trong `index.html`, `flashFloodLevel()` trong `generate-data.js` cho khớp).
+**Mức tổng hợp** (`level` trong JSON, hiện ở banner dashboard) là mức cao hơn giữa mực nước và lũ quét. Lưu lượng hoặc độ ẩm chỉ đạt vàng một mình thì chỉ đổi màu thẻ riêng, không đổi banner, để tránh báo động giả khi có mưa rào. Muốn ghép khác thì sửa hàm `flashFloodLevel()` (và `flashOf()` trong `public/index.html`, `flashFloodLevel()` trong `generate-data.js` cho khớp).
 
 ESP32 gửi `alert` ngay khi **bất kỳ** mức nào trong bốn mức (mực nước, lưu lượng, độ ẩm, lũ quét) đổi.
 
@@ -248,11 +248,26 @@ node server.js
 
 Dashboard ở `http://localhost:3000`, tự làm mới mỗi 5 giây.
 
-| File | Nhiệm vụ |
-| --- | --- |
-| `server.js` | Nhận `POST /flood`, ghi từng bản tin vào `data.jsonl`, trả dữ liệu cho dashboard |
-| `index.html` | Dashboard gồm 4 phần: (1) dữ liệu bây giờ, (2) dự báo số liệu, (3) mực nước theo thời gian, (4) bản tin trong 1 tuần qua theo ngày. Ô chọn ngày cạnh tiêu đề (hoặc bấm một dòng trong bảng 4) cho xem lại một ngày trong tuần: phần 1 hiện bản tin cuối ngày, phần 3 hiện mực nước cả ngày, phần 2 (dự báo) bị ẩn |
-| `forecast.js`, `generate-data.js`, `train.js`, `model.json` | Dự báo mực nước, lưu lượng, độ ẩm đất (xem mục 5) |
+```
+web/
+├─ server.js              khởi động server: nhận POST /flood, API, phục vụ public/
+├─ model.json             mô hình dự báo đã huấn luyện (mục 5)
+├─ settings.example.json  mẫu cấu hình, chép thành data/settings.json
+├─ lib/                   code chạy trên server
+│   paths.js (mọi đường dẫn file), forecast.js, archive.js, extras.js, outlook.js,
+│   anomaly.js, ai.js, ai-tools.js, schema-check.js, schemas/, mailer.js,
+│   notify-email.js, auth.js, settings-store.js
+├─ public/                file trình duyệt tải về
+│   index.html (dashboard), ai-client.js, email-client.js, extras-client.js,
+│   outlook-client.js, viz3d.js, logo.svg, manifest.webmanifest, icons/, vendor/ (three.js)
+├─ scripts/               chạy tay: train.js, autostart.ps1, run-server.cmd
+└─ data/                  riêng từng máy, không đưa lên git (tự tạo khi chạy)
+    data.jsonl, data-archive/, settings.json, weather.json, server.log
+```
+
+Server chỉ phục vụ file nằm trong `public/`; dữ liệu, cấu hình và code server không tải được qua trình duyệt. Muốn đổi chỗ để file thì sửa `lib/paths.js`.
+
+Dashboard (`public/index.html`) gồm 4 phần: (1) dữ liệu bây giờ, (2) dự báo số liệu, (3) mực nước theo thời gian, (4) bản tin trong 1 tuần qua theo ngày. Ô chọn ngày cạnh tiêu đề (hoặc bấm một dòng trong bảng 4) cho xem lại một ngày trong tuần: phần 1 hiện bản tin cuối ngày, phần 3 hiện mực nước cả ngày, phần 2 (dự báo) bị ẩn.
 
 Các đường dẫn server có:
 
@@ -265,7 +280,7 @@ Các đường dẫn server có:
 | `GET /api/day?date=YYYY-MM-DD` | Xem lại một ngày: `last` là bản tin cuối ngày (hoặc `null` nếu không có dữ liệu) và `points` là mực nước trung bình mỗi 2 phút trong ngày |
 | `GET /api/forecast` | Dự báo mực nước, lưu lượng, độ ẩm đất, ví dụ `{"horizons_min":[5,10],"h_cm":[5.8,7.7],"flow_lpm":[8.1,12.0],"soil_pct":[73.0,75.0]}`. Cả ba là `null` khi chưa có model hoặc chưa đủ 5 phút dữ liệu liên tục |
 
-Server giữ bản tin 7 ngày gần nhất trong bộ nhớ (dùng cho biểu đồ và dự báo). `data.jsonl` giữ 14 ngày; bản tin cũ hơn được tự chuyển sang `web/data-archive/YYYY-MM.jsonl.gz` (nén theo tháng, không xoá gì) lúc bật server và 03:00 hằng ngày, chạy bằng tay: `node archive.js`. Trợ lý AI vẫn tra cứu được cả dữ liệu trong kho lưu trữ. Bảng "1 tuần qua" tính trên toàn bộ `data.jsonl`: độ ẩm, mực nước và lưu lượng trung bình lấy từ các bản tin định kỳ trong ngày (theo giờ của máy chạy server); tổng lưu lượng là lượng nước chảy qua trong ngày, cộng các phần tăng của `total_l` (trạm reset thì `total_l` về 0 và được tính lại từ đầu). Hai ngưỡng `YELLOW_CM` / `RED_CM` ở đầu đoạn script trong `index.html` phải khớp với `config.h`.
+Server giữ bản tin 7 ngày gần nhất trong bộ nhớ (dùng cho biểu đồ và dự báo). `data.jsonl` giữ 14 ngày; bản tin cũ hơn được tự chuyển sang `web/data/data-archive/YYYY-MM.jsonl.gz` (nén theo tháng, không xoá gì) lúc bật server và 03:00 hằng ngày, chạy bằng tay: `node lib/archive.js`. Trợ lý AI vẫn tra cứu được cả dữ liệu trong kho lưu trữ. Bảng "1 tuần qua" tính trên toàn bộ `data.jsonl`: độ ẩm, mực nước và lưu lượng trung bình lấy từ các bản tin định kỳ trong ngày (theo giờ của máy chạy server); tổng lưu lượng là lượng nước chảy qua trong ngày, cộng các phần tăng của `total_l` (trạm reset thì `total_l` về 0 và được tính lại từ đầu). Hai ngưỡng `YELLOW_CM` / `RED_CM` ở đầu đoạn script trong `public/index.html` phải khớp với `config.h`.
 
 ### 4.1. Request ESP32 gửi
 
@@ -387,11 +402,11 @@ Kết quả dự báo được giới hạn trong khoảng hợp lý: mực nư�
 
 Mô hình học bằng gradient descent để có thể huấn luyện tiếp (fine-tune) trên dữ liệu mới từ chính các trọng số cũ. `train.js` (huấn luyện) và `server.js` (dự báo) dùng chung file này, nên đặc trưng lúc huấn luyện và lúc dự báo luôn khớp nhau.
 
-### 5.3. Huấn luyện (`train.js`)
+### 5.3. Huấn luyện (`scripts/train.js`)
 
 ```powershell
-node train.js                          # pre-train từ đầu trên synthetic.jsonl
-node train.js --finetune data.jsonl    # fine-tune model.json trên dữ liệu trạm thật
+node scripts/train.js                          # pre-train từ đầu trên data/synthetic.jsonl
+node scripts/train.js --finetune data.jsonl    # fine-tune model.json trên data/data.jsonl (dữ liệu trạm thật)
 ```
 
 Script chia dữ liệu theo thời gian: 80% đầu để huấn luyện và 20% cuối để kiểm tra. Sai số của từng đại lượng ở từng mốc được so với cách đoán đơn giản nhất là giữ nguyên giá trị hiện tại. Nếu có đầu ra nào không tốt hơn cách đó thì script không ghi đè `model.json` và nói rõ đầu ra nào. Huấn luyện xong phải khởi động lại `server.js` để nạp model mới.
@@ -418,14 +433,14 @@ Sai số tuyệt đối trung bình khi thử trên phần dữ liệu kiểm tr
 
 ## 6. Mô phỏng 5 ngày tới theo dự báo mưa
 
-Trang **Thời tiết** có bảng và biểu đồ "Mô phỏng 5 ngày tới". Server lấy dự báo 5 ngày của OpenWeatherMap (mỗi 3 giờ một mốc), xuất phát từ số đo mới nhất của trạm rồi tính lần lượt từng mốc bằng mô hình cân bằng nước (`web/outlook.js`):
+Trang **Thời tiết** có bảng và biểu đồ "Mô phỏng 5 ngày tới". Server lấy dự báo 5 ngày của OpenWeatherMap (mỗi 3 giờ một mốc), xuất phát từ số đo mới nhất của trạm rồi tính lần lượt từng mốc bằng mô hình cân bằng nước (`web/lib/outlook.js`):
 
 - Mưa thấm vào đất làm độ ẩm đất tăng; đất càng ướt thì thấm càng ít, phần còn lại chảy tràn.
 - Nước chảy tràn làm mực nước dâng và tạo lưu lượng; hết mưa thì cả hai rút dần.
 - Nắng, khô, có gió thì đất bốc hơi và khô dần.
 - Mức cảnh báo so với ngưỡng trong `config.h`, kể cả nguy cơ lũ quét (lưu lượng và độ ẩm đất cùng cao).
 
-Trạm là mô hình đặt trong nhà nên đây là **kịch bản "nếu mưa như dự báo đổ vào mô hình"**, không phải số đo. Các hệ số mặc định chọn cho hộp cao 10 cm (mưa 50 mm trên nền đất ướt đưa mực nước lên gần mức đỏ); muốn chỉnh thì thêm mục `"outlook"` vào `web/settings.json`, xem `web/settings.example.json`. API: `GET /api/outlook`.
+Trạm là mô hình đặt trong nhà nên đây là **kịch bản "nếu mưa như dự báo đổ vào mô hình"**, không phải số đo. Các hệ số mặc định chọn cho hộp cao 10 cm (mưa 50 mm trên nền đất ướt đưa mực nước lên gần mức đỏ); muốn chỉnh thì thêm mục `"outlook"` vào `web/data/settings.json`, xem `web/settings.example.json`. API: `GET /api/outlook`.
 
 ## 7. Trợ lý AI (gắn API key Gemini)
 
@@ -434,21 +449,21 @@ Trang **Trợ lý AI** cho phép hỏi đáp về số liệu trạm. Mỗi câu
 1. Lấy key tại [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 2. Mở dashboard **trên máy chạy server**, vào **Cài đặt AI**, chọn **Google Gemini**, dán key, bấm **Kiểm tra kết nối**, chọn model rồi **Lưu**.
 
-Key lưu trong `web/settings.json` (không đưa lên git) và không bao giờ gửi xuống trình duyệt. Máy khác trong mạng LAN chỉ sửa được cấu hình khi có `"adminPassword"` trong settings.json. Cũng dùng được Claude, OpenAI, Groq, OpenRouter, Ollama hoặc API tương thích OpenAI. Mỗi máy hỏi tối đa 20 câu / 10 phút để tránh tốn tiền API.
+Key lưu trong `web/data/settings.json` (không đưa lên git) và không bao giờ gửi xuống trình duyệt. Máy khác trong mạng LAN chỉ sửa được cấu hình khi có `"adminPassword"` trong settings.json. Cũng dùng được Claude, OpenAI, Groq, OpenRouter, Ollama hoặc API tương thích OpenAI. Mỗi máy hỏi tối đa 20 câu / 10 phút để tránh tốn tiền API.
 
 ### 7.1. System instruction và JSON schema
 
-- **System instruction** (chỉ dẫn hệ thống) mặc định nằm trong `web/ai.js` (`DEFAULT_SYSTEM_PROMPT`): giải thích từng phần số liệu, mức cảnh báo, cách trả lời. Sửa được ở trang **Cài đặt AI** (lưu vào `settings.json` → `llm.systemPrompt`), có nút khôi phục mặc định.
-- **`web/schemas/station-data.schema.json`**: mô tả số liệu trạm gửi kèm mỗi câu hỏi (thẻ `<du_lieu_tram>`). Server kiểm tra trước khi gửi; sai thì ghi cảnh báo ra console. Xem số liệu đúng như gửi cho AI: `GET /api/ai/snapshot`.
-- **`web/schemas/risk-assessment.schema.json`**: kết quả của nút **Đánh giá nguy cơ** (trang Tổng quan). AI bị buộc trả JSON đúng schema (Gemini/OpenAI: `response_format`, Claude: `output_config.format`), server kiểm tra lại bằng `web/schema-check.js` rồi dashboard hiển thị thành thẻ. API: `POST /api/ai/assess` (đánh giá mới), `GET /api/ai/assess` (kết quả gần nhất).
+- **System instruction** (chỉ dẫn hệ thống) mặc định nằm trong `web/lib/ai.js` (`DEFAULT_SYSTEM_PROMPT`): giải thích từng phần số liệu, mức cảnh báo, cách trả lời. Sửa được ở trang **Cài đặt AI** (lưu vào `settings.json` → `llm.systemPrompt`), có nút khôi phục mặc định.
+- **`web/lib/schemas/station-data.schema.json`**: mô tả số liệu trạm gửi kèm mỗi câu hỏi (thẻ `<du_lieu_tram>`). Server kiểm tra trước khi gửi; sai thì ghi cảnh báo ra console. Xem số liệu đúng như gửi cho AI: `GET /api/ai/snapshot`.
+- **`web/lib/schemas/risk-assessment.schema.json`**: kết quả của nút **Đánh giá nguy cơ** (trang Tổng quan). AI bị buộc trả JSON đúng schema (Gemini/OpenAI: `response_format`, Claude: `output_config.format`), server kiểm tra lại bằng `web/lib/schema-check.js` rồi dashboard hiển thị thành thẻ. API: `POST /api/ai/assess` (đánh giá mới), `GET /api/ai/assess` (kết quả gần nhất).
 
 ### 7.2. Trợ lý AI tự tra cứu dữ liệu (function calling)
 
-Ngoài số liệu gửi kèm, trợ lý có 5 công cụ chỉ đọc (`web/ai-tools.js`) và tự quyết định gọi khi cần: `lay_ban_tin` (bản tin trong một khoảng thời gian, khoảng dài được gộp tối đa 200 điểm), `thong_ke` (min / max / trung bình, tổng lít, tỉ lệ thời gian theo mức, mất kết nối), `dot_canh_bao`, `kiem_tra_cam_bien`, `mo_phong_5_ngay`. Đọc được cả dữ liệu cũ trong `data-archive/`, mỗi lần tối đa 31 ngày, mỗi câu hỏi tối đa 6 vòng tra cứu. Ví dụ hỏi được: "Lúc 2 giờ chiều 14/11 lưu lượng bao nhiêu?", "So sánh lưu lượng ngày 14/11 với 17/11". Trên giao diện, các lần tra cứu hiện thành nhãn 🔎 phía trên câu trả lời.
+Ngoài số liệu gửi kèm, trợ lý có 5 công cụ chỉ đọc (`web/lib/ai-tools.js`) và tự quyết định gọi khi cần: `lay_ban_tin` (bản tin trong một khoảng thời gian, khoảng dài được gộp tối đa 200 điểm), `thong_ke` (min / max / trung bình, tổng lít, tỉ lệ thời gian theo mức, mất kết nối), `dot_canh_bao`, `kiem_tra_cam_bien`, `mo_phong_5_ngay`. Đọc được cả dữ liệu cũ trong `data/data-archive/`, mỗi lần tối đa 31 ngày, mỗi câu hỏi tối đa 6 vòng tra cứu. Ví dụ hỏi được: "Lúc 2 giờ chiều 14/11 lưu lượng bao nhiêu?", "So sánh lưu lượng ngày 14/11 với 17/11". Trên giao diện, các lần tra cứu hiện thành nhãn 🔎 phía trên câu trả lời.
 
 ## 8. Phát hiện cảm biến bất thường
 
-`web/anomaly.js` tự kiểm tra số liệu bằng quy tắc (không tốn AI, không sửa dữ liệu gốc):
+`web/lib/anomaly.js` tự kiểm tra số liệu bằng quy tắc (không tốn AI, không sửa dữ liệu gốc):
 
 | Dấu hiệu | Cảm biến | Thường do |
 | --- | --- | --- |
@@ -465,7 +480,7 @@ Kết quả hiện ở trang **Tình trạng trạm** (thẻ Cảm biến, có n
 
 ## 9. Thông báo email
 
-Server gửi email qua Gmail (hoặc SMTP bất kỳ) bằng `web/mailer.js`, không cần `npm install`. Cấu hình trên trang **Cài đặt** → Thông báo email: email gửi, **Mật khẩu ứng dụng** Gmail ([myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), cần bật xác minh 2 bước), người nhận, giờ báo cáo; bấm **Gửi email thử** để kiểm tra.
+Server gửi email qua Gmail (hoặc SMTP bất kỳ) bằng `web/lib/mailer.js`, không cần `npm install`. Cấu hình trên trang **Cài đặt** → Thông báo email: email gửi, **Mật khẩu ứng dụng** Gmail ([myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), cần bật xác minh 2 bước), người nhận, giờ báo cáo; bấm **Gửi email thử** để kiểm tra.
 
 | Email | Khi nào |
 | --- | --- |
@@ -479,4 +494,11 @@ Mặc định ai trong cùng mạng LAN cũng mở được dashboard. Trang **C
 
 ## 11. Chạy server tự động khi bật máy (Windows)
 
-Chạy một lần trong PowerShell: `powershell -ExecutionPolicy Bypass -File web\autostart.ps1 install`. Lệnh tạo tác vụ Task Scheduler "TramDoLu" chạy `node server.js` khi đăng nhập Windows và tự chạy lại nếu bị tắt; nhật ký ghi vào `web/server.log`. Gỡ: `... autostart.ps1 uninstall`; xem trạng thái: `... autostart.ps1 status`.
+Chạy một lần trong PowerShell: `powershell -ExecutionPolicy Bypass -File web\scripts\autostart.ps1 install`. Lệnh tạo tác vụ Task Scheduler "TramDoLu" chạy `node server.js` khi đăng nhập Windows và tự chạy lại nếu bị tắt; nhật ký ghi vào `web/data/server.log`. Gỡ: `... autostart.ps1 uninstall`; xem trạng thái: `... autostart.ps1 status`.
+
+## 12. Mô hình 3D của trạm
+
+Đầu trang **Tổng quan** có mô hình 3D (`web/public/viz3d.js`, thư viện three.js 0.170 tải sẵn trong `web/public/vendor/` nên chạy được khi mất Internet): hộp kính với nước dâng / rút theo mực nước (màu đổi theo mức, mặt nước gợn sóng), cảm biến HC-SR04 phát sóng siêu âm, ống dẫn + đồng hồ YF-S201 với cánh quạt quay và hạt nước chảy theo lưu lượng, khối đất đổi màu theo độ ẩm, vạch ngưỡng vàng / đỏ trên thành kính; vượt ngưỡng thì viền hộp nhấp nháy.
+
+- **Trực tiếp**: theo bản tin mới nhất. **Tua lại**: kéo thanh thời gian hoặc bấm ▶ để xem lại 1 / 6 / 24 giờ dữ liệu đã lưu. **5 ngày tới**: mô phỏng theo dự báo mưa, có mưa rơi.
+- Kéo để xoay; nút + / − (hoặc Ctrl + cuộn) để phóng to; nút toàn màn hình. Chỉ vẽ khi khung đang hiện trên màn hình; máy không hỗ trợ WebGL thì chỉ hiện bảng số.

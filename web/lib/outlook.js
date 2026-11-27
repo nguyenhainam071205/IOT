@@ -3,7 +3,7 @@
 // xuất phát từ số đo hiện tại. Không có số liệu mưa thật để huấn luyện, nên dùng mô hình cân bằng nước đơn giản
 // (bucket model); các hệ số chỉnh được trong settings.json, mục "outlook".
 const fs = require('fs');
-const path = require('path');
+const { SETTINGS_FILE } = require('./paths');
 
 // Hệ số mặc định, chọn cho hộp cao ~10 cm: mưa ~20 mm/ngày chỉ làm ẩm đất, ~50 mm/ngày đưa mực nước lên gần mức đỏ
 const DEFAULTS = {
@@ -29,7 +29,7 @@ const r2 = v => Math.round(v * 100) / 100;
 function readParams() {
   const p = { ...DEFAULTS };
   try {
-    const s = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings.json'), 'utf8'));
+    const s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
     for (const [k, v] of Object.entries((s && s.outlook) || {})) if (k in DEFAULTS && typeof v === 'number' && isFinite(v) && v >= 0) p[k] = v;
   } catch {}
   return p;

@@ -8,8 +8,6 @@
 //   POST /api/email/report    gửi báo cáo hôm nay ngay            (chỉ quản trị)
 //   GET  /api/email/preview?type=report|alert   xem trước nội dung email, không gửi   (chỉ quản trị)
 //   GET  /email-client.js
-const fs = require('fs');
-const path = require('path');
 const os = require('os');
 const { sendMail, isEmail } = require('./mailer');
 const { readSettings, writeSettings, isLocal, isAdmin, forbidden, readBody } = require('./settings-store');
@@ -326,12 +324,9 @@ module.exports = function createEmail({ getHistory, readThresholds, getOutlook, 
 
   function handle(req, res, url) {
     const p = url.pathname;
-    if (!p.startsWith('/api/email/') && p !== '/email-client.js') return false;
+    if (!p.startsWith('/api/email/')) return false;
     const run = fn => fn(req, res, url).catch(e => { console.error('Loi email:', e.message); if (!res.headersSent) sendJson(res, 500, { error: 'Lỗi máy chủ' }); });
-    if (req.method === 'GET' && p === '/email-client.js') {
-      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
-      fs.createReadStream(path.join(__dirname, 'email-client.js')).pipe(res);
-    } else if (req.method === 'GET' && p === '/api/email/config') sendJson(res, 200, publicConfig(req));
+    if (req.method === 'GET' && p === '/api/email/config') sendJson(res, 200, publicConfig(req));
     else if (req.method === 'POST' && p === '/api/email/config') run(saveConfig);
     else if (req.method === 'POST' && p === '/api/email/test') run(test);
     else if (req.method === 'POST' && p === '/api/email/report') run(reportNow);

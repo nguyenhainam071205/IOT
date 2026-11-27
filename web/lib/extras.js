@@ -3,7 +3,7 @@
 //   gửi cảnh báo Telegram khi đổi mức / mất kết nối, và đo sai số dự báo so với thực tế.
 // Mọi lỗi ở đây đều bị bắt lại, không làm hỏng việc nhận bản tin từ ESP32.
 const fs = require('fs');
-const path = require('path');
+const { FIRMWARE_CONFIG, SETTINGS_FILE } = require('./paths');
 
 const LEVELS = ['normal', 'yellow', 'red'];
 const LEVEL_VI = { normal: 'BÌNH THƯỜNG', yellow: 'CẢNH BÁO VÀNG', red: 'CẢNH BÁO ĐỎ' };
@@ -30,7 +30,7 @@ function readThresholds() {
     report_ms: ['REPORT_INTERVAL_MS'],
   };
   try {
-    const src = fs.readFileSync(path.join(__dirname, '..', 'firmware', 'config.h'), 'utf8');
+    const src = fs.readFileSync(FIRMWARE_CONFIG, 'utf8');
     for (const [key, list] of Object.entries(names)) {
       for (const name of list) {
         const m = src.match(new RegExp(`\\b${name}\\s*=\\s*(-?[\\d.]+)`));
@@ -46,7 +46,7 @@ module.exports = function createExtras({ getHistory, getModel, forecastLatest, H
   // settings.json (không đưa lên git), mọi mục đều tuỳ chọn:
   //   { "telegram": { "botToken": "...", "chatId": "..." }, "apiKey": "..." }
   let settings = {};
-  try { settings = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings.json'), 'utf8')) || {}; }
+  try { settings = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {}; }
   catch { console.log('Chua co settings.json, tat canh bao Telegram (xem settings.example.json)'); }
   const tg = settings.telegram && settings.telegram.botToken && settings.telegram.chatId ? settings.telegram : null;
 
@@ -257,9 +257,6 @@ module.exports = function createExtras({ getHistory, getModel, forecastLatest, H
             'Content-Disposition': `attachment; filename="tram-do-lu-${date || '7-ngay'}.csv"` });
           res.end(csv(date)); return true;
         }
-        case '/extras-client.js':
-          res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
-          fs.createReadStream(path.join(__dirname, 'extras-client.js')).pipe(res); return true;
       }
     } catch (e) { console.error('Loi extras:', e.message); }
     return false;

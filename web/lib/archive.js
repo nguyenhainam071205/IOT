@@ -3,13 +3,12 @@
 //   rotate()                  chạy lúc bật server và 03:00 hằng ngày (server.js)
 //   append(rec)               ghi thêm một bản tin (ghi đồng bộ, nên không chen ngang được lúc đang lưu trữ)
 //   readRecords(fromMs, toMs) đọc bản tin trong khoảng, cả từ data.jsonl lẫn kho lưu trữ (cho trợ lý AI tra cứu)
-//   node archive.js           chạy lưu trữ bằng tay
+//   node lib/archive.js       chạy lưu trữ bằng tay
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-const DATA_FILE = path.join(__dirname, 'data.jsonl');
-const ARCHIVE_DIR = path.join(__dirname, 'data-archive');
+const { DATA_FILE, ARCHIVE_DIR } = require('./paths');
 const KEEP_DAYS = 14;   // data.jsonl giữ 14 ngày (~60 MB nếu gửi 5 giây/lần); server nạp cả file này lúc khởi động
 
 const pad2 = n => String(n).padStart(2, '0');
